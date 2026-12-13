@@ -1,17 +1,17 @@
 class ExchangeRateService
   # Currency API endpoint
   API_ENDPOINT = "https://api.currencyapi.com/v3/latest"
-  
+
   def self.fetch_current_rates
     begin
       # Get API key from environment variable
       api_key = ENV.fetch('CURRENCY_API_KEY', nil)
-      
+
       unless api_key.present?
         Rails.logger.error("CURRENCY_API_KEY environment variable is not set")
         return { success: false, error: "API key not configured" }
       end
-      
+
       # Build the request URL with API key
       url = "#{API_ENDPOINT}?apikey=#{api_key}"
       

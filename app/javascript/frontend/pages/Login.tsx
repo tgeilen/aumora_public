@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import useAuth from '../hooks/useAuth';
-import logoGreen from '../assets/logos/logo-green-nobg.png';
+import logoDarkBlue from '../assets/logos/logo-darkblue-nobg.png';
 
 const Login = () => {
-  const { login, resendConfirmation, isAuthenticated, loading, error } = useAuth();
+  const { login, resendConfirmation, isAuthenticated, isGuest, loading, error } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -39,20 +39,22 @@ const Login = () => {
     }
   };
 
-  if (isAuthenticated) {
+  if (isAuthenticated && !isGuest) { // a demo visitor may still sign in or sign up
     return <Navigate to="/" />;
   }
 
   return (
-    <div className="min-vh-100 d-flex align-items-center justify-content-center bg-forest-500" style={{ background: 'linear-gradient(135deg, #2c7c57 0%, #216543 100%)' }}>
+    <div className="min-vh-100 d-flex align-items-center justify-content-center" style={{ backgroundColor: '#fafafa' }}>
       <div className="container">
         <div className="row justify-content-center">
           <div className="col-md-6 col-lg-5">
             <div className="card shadow border-0">
               <div className="card-body p-4 p-md-5">
                 <div className="text-center mb-4">
-                  <img src={logoGreen} alt="Aumora" className="img-fluid mb-4" style={{ maxHeight: '80px' }} />
-                  <h3 className="fw-bold text-forest-600 mb-3">Sign in to your account</h3>
+                  <Link to="/" aria-label="Aumora home">
+                    <img src={logoDarkBlue} alt="Aumora" className="img-fluid mb-4" style={{ maxHeight: '80px' }} />
+                  </Link>
+                  <h3 className="fw-semibold mb-3" style={{ color: '#000537' }}>Sign in to your account</h3>
                 </div>
                 
                 <form className="mb-3" onSubmit={handleSubmit}>
@@ -128,10 +130,17 @@ const Login = () => {
 
                   <div className="text-center">
                     <Link to="/register" className="text-decoration-none">
-                      Don't have an account? <span className="fw-semibold text-forest-600">Sign up</span>
+                      Don't have an account? <span className="fw-semibold" style={{ color: '#000537' }}>Sign up</span>
                     </Link>
                   </div>
                 </form>
+
+                <div className="text-center pt-3" style={{ borderTop: '1px solid #f4f4f5' }}>
+                  <div style={{ fontSize: '0.85rem', color: '#71717a', marginBottom: 8 }}>Just looking around?</div>
+                  <Link to="/demo" className="btn btn-outline-primary w-100 py-2">
+                    Explore the demo — no account needed
+                  </Link>
+                </div>
               </div>
             </div>
           </div>

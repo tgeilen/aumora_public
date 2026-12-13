@@ -1,8 +1,5 @@
 import React from 'react';
-import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, Legend } from 'recharts';
-import { CHART_COLORS, useIsMobile, getChartConfig } from '../../utils/chartHelpers';
 import LoadingSpinner from '../ui/LoadingSpinner';
-import ChartContainer from '../ui/ChartContainer';
 
 interface DiversificationData {
   name: string;
@@ -17,128 +14,117 @@ interface TypeSpecificDiversificationSectionProps {
   isLoading: boolean;
 }
 
+const subtitleMap = {
+  total: 'combined, look-through',
+  etfs: 'ETF look-through',
+  assets: 'direct holdings',
+};
+
+const BarList: React.FC<{ data: DiversificationData[] }> = ({ data }) => {
+  const max = data[0]?.value ?? 1;
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+      {data.map(item => {
+        const pct = (item.value * 100).toFixed(1);
+        const barWidth = max > 0 ? (item.value / max) * 100 : 0;
+        return (
+          <div key={item.name} style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+            <span style={{
+              width: '160px',
+              flexShrink: 0,
+              fontSize: '0.82rem',
+              color: '#52525b',
+              whiteSpace: 'nowrap',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+            }}>
+              {item.name}
+            </span>
+            <div style={{ flex: 1, height: '6px', background: '#f4f4f5', borderRadius: '3px', overflow: 'hidden' }}>
+              <div style={{
+                width: `${barWidth}%`,
+                height: '100%',
+                background: '#000537',
+                borderRadius: '3px',
+                transition: 'width 0.4s ease',
+              }} />
+            </div>
+            <span style={{
+              width: '48px',
+              flexShrink: 0,
+              textAlign: 'right',
+              fontSize: '0.82rem',
+              color: '#52525b',
+              fontVariantNumeric: 'tabular-nums',
+              whiteSpace: 'nowrap',
+            }}>
+              {pct}%
+            </span>
+          </div>
+        );
+      })}
+    </div>
+  );
+};
+
+const BreakdownCard: React.FC<{
+  title: string;
+  subtitle: string;
+  data: DiversificationData[];
+  isLoading: boolean;
+  emptyText: string;
+}> = ({ title, subtitle, data, isLoading, emptyText }) => (
+  <div className="card card-forest h-100">
+    <div className="card-body p-3 p-md-4">
+      <div className="d-flex justify-content-between align-items-baseline mb-4">
+        <span className="fw-semibold" style={{ fontSize: '0.95rem', color: '#000537' }}>{title}</span>
+        <span style={{ fontSize: '0.75rem', color: '#a1a1aa' }}>{subtitle}</span>
+      </div>
+      {isLoading ? (
+        <div className="d-flex align-items-center justify-content-center py-4">
+          <LoadingSpinner size="sm" text="Loading..." />
+        </div>
+      ) : data.length > 0 ? (
+        <BarList data={data} />
+      ) : (
+        <div className="d-flex align-items-center justify-content-center py-4" style={{ color: '#a1a1aa', fontSize: '0.875rem' }}>
+          {emptyText}
+        </div>
+      )}
+    </div>
+  </div>
+);
+
 const TypeSpecificDiversificationSection: React.FC<TypeSpecificDiversificationSectionProps> = ({
   investmentType,
   top5IndustryData,
   top5CountryData,
-  isLoading
+  isLoading,
 }) => {
-  // Responsive chart configuration
-  const isMobile = useIsMobile();
-  const chartConfig = getChartConfig(isMobile);
-
-  const getTitle = () => {
-    switch (investmentType) {
-      case 'total': return 'Total Portfolio';
-      case 'etfs': return 'ETF';
-      case 'assets': return 'Direct Asset';
-      default: return '';
-    }
-  };
-
-  const title = getTitle();
+  const subtitle = subtitleMap[investmentType];
 
   return (
-    <div className="row g-4 mb-4">
-      {/* Industry breakdown chart */}
+    <div className="row g-3 mb-4">
       <div className="col-12 col-lg-6">
-        <div className="card card-forest h-100">
-          <div className="card-body p-3 p-md-4">
-            <h5 className="card-title mb-4 fw-bold text-forest-600">{title} Industry Breakdown</h5>
-            {!isLoading && top5IndustryData.length > 0 ? (
-              <ChartContainer size="md">
-                <ResponsiveContainer width="100%" height="100%">
-                  <PieChart>
-                    <Pie
-                      data={top5IndustryData}
-                      {...chartConfig.pieChart}
-                      labelLine={true}
-                      dataKey="value"
-                    >
-                      {top5IndustryData.map((entry, index) => (
-                        <Cell key={`cell-${index}`} fill={CHART_COLORS[index % CHART_COLORS.length]} />
-                      ))}
-                    </Pie>
-                    <Tooltip 
-                      formatter={(value: number) => `${(value * 100).toFixed(2)}%`}
-                      labelFormatter={(label) => `${label}`}
-                    />
-                    {chartConfig.legend && (
-                      <Legend 
-                        formatter={(value, entry) => {
-                          const payload = (entry as { payload: { value: number; isOthers?: boolean } }).payload;
-                          const percentage = (payload.value * 100).toFixed(1);
-                          return `${value} (${percentage}%)`;
-                        }}
-                        {...chartConfig.legend}
-                      />
-                    )}
-                  </PieChart>
-                </ResponsiveContainer>
-              </ChartContainer>
-            ) : (
-              <div className="d-flex align-items-center justify-content-center py-5">
-                {isLoading ? (
-                  <LoadingSpinner size="sm" text="Loading industry data..." />
-                ) : (
-                  <span className="text-muted">No industry data available</span>
-                )}
-              </div>
-            )}
-          </div>
-        </div>
+        <BreakdownCard
+          title="Sector "
+          subtitle={subtitle}
+          data={top5IndustryData}
+          isLoading={isLoading}
+          emptyText="No industry data available"
+        />
       </div>
-
-      {/* Country breakdown chart */}
       <div className="col-12 col-lg-6">
-        <div className="card card-forest h-100">
-          <div className="card-body p-3 p-md-4">
-            <h5 className="card-title mb-4 fw-bold text-forest-600">{title} Country Breakdown</h5>
-            {!isLoading && top5CountryData.length > 0 ? (
-              <ChartContainer size="md">
-                <ResponsiveContainer width="100%" height="100%">
-                  <PieChart>
-                    <Pie
-                      data={top5CountryData}
-                      {...chartConfig.pieChart}
-                      labelLine={true}
-                      dataKey="value"
-                    >
-                      {top5CountryData.map((entry, index) => (
-                        <Cell key={`cell-${index}`} fill={CHART_COLORS[index % CHART_COLORS.length]} />
-                      ))}
-                    </Pie>
-                    <Tooltip 
-                      formatter={(value: number) => `${(value * 100).toFixed(2)}%`}
-                      labelFormatter={(label) => `${label}`}
-                    />
-                    {chartConfig.legend && (
-                      <Legend 
-                        formatter={(value, entry) => {
-                          const payload = (entry as { payload: { value: number; isOthers?: boolean } }).payload;
-                          const percentage = (payload.value * 100).toFixed(1);
-                          return `${value} (${percentage}%)`;
-                        }}
-                        {...chartConfig.legend}
-                      />
-                    )}
-                  </PieChart>
-                </ResponsiveContainer>
-              </ChartContainer>
-            ) : (
-              <div className="d-flex align-items-center justify-content-center py-5">
-                {isLoading ? (
-                  <LoadingSpinner size="sm" text="Loading country data..." />
-                ) : (
-                  <span className="text-muted">No country data available</span>
-                )}
-              </div>
-            )}
-          </div>
-        </div>
+        <BreakdownCard
+          title="Region"
+          subtitle={subtitle}
+          data={top5CountryData}
+          isLoading={isLoading}
+          emptyText="No country data available"
+        />
       </div>
     </div>
   );
 };
 
-export default TypeSpecificDiversificationSection; 
+export default TypeSpecificDiversificationSection;

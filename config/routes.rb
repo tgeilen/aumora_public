@@ -8,6 +8,7 @@ Rails.application.routes.draw do
       match '*path', to: 'base#options', via: :options
       resources :users, only: [:show, :create, :update, :destroy]
       get 'users/current', to: 'users#current'
+      patch 'users/active_portfolio', to: 'users#update_active_portfolio'
       
       # Email confirmation routes
       get 'confirmations', to: 'confirmations#show'
@@ -18,19 +19,69 @@ Rails.application.routes.draw do
       put 'passwords', to: 'passwords#update'     # Reset password with token
       patch 'passwords', to: 'passwords#update'   # Alternative method for reset
       
+      # The owner's user management (users.admin only)
+      namespace :admin do
+        resources :users, only: [:index, :create, :destroy] do
+          member { post 'password' }
+        end
+      end
+
+      # Public demo (no login): a session for the shared read-only demo account
+      post 'demo_session', to: 'demo#create'
+      get 'demo/prompts', to: 'demo#prompts'
+
       # User portfolios routes
       get 'users/current/portfolios', to: 'portfolios#index'
       
       # Portfolio routes with nested entries
+      post 'portfolios/demo', to: 'portfolios#demo'
       resources :portfolios do
         member do
           get 'holdings_breakdown'
           get 'etf_holdings_breakdown'
           get 'asset_holdings_breakdown'
           get 'total_holdings_exposure'
+          get 'snapshot'
+          get 'valuation'
+          get 'risk'
+          post 'risk/recompute', to: 'portfolios#recompute_risk', as: 'recompute_risk'
+          get 'performance'
+          post 'refresh'
+          get 'etf_overlap'
+          post 'chat'
+          post 'chat/stream', to: 'chat_stream#create', as: 'chat_stream'
+          post 'scenario'
+          post 'shock'
+          get 'instrument_performance'
+          get 'instrument_fundamentals'
+          get 'instrument_financials'
+          get 'instrument_comparison'
+          get 'instrument_insights'
+          get 'instrument_analysis'
+          get 'etf_top_holdings'
+          get 'projection'
+          post 'projection'
+          get 'contribution'
+          get 'correlation'
+          get 'holdings_performance'
+          get 'category_members'
+          get 'look_through_flow'
+          get 'household_memory', to: 'portfolios#show_household_memory'
+          post 'household_memory'
         end
         resources :entries, controller: 'portfolio_entries', only: [:create, :update, :destroy]
         resources :asset_entries, controller: 'portfolio_asset_entries'
+        resources :change_proposals, controller: 'portfolio_change_proposals', only: [:create, :show] do
+          member do
+            post 'apply'
+            post 'reject'
+          end
+        end
+        resources :conversations, only: [:index, :create, :show, :update, :destroy] do
+          member do
+            post 'messages', to: 'conversations#create_messages'
+          end
+        end
       end
       
       # ETF routes
@@ -43,6 +94,8 @@ Rails.application.routes.draw do
       # Asset routes
       resources :assets, only: [:index, :show]
       get 'overlapping_assets', to: 'assets#overlapping'
+      get 'resolve_isin', to: 'isin_lookup#show'
+      get 'exchange_rates', to: 'exchange_rates#index'
       
       # Authentication routes
       devise_scope :user do
@@ -51,6 +104,7 @@ Rails.application.routes.draw do
       end
 
       match 'etfs/sync', to: 'etf_sync#sync', via: [:get, :post]
+      get 'benchmarks/history', to: 'benchmarks#history'
     end
   end
 
@@ -72,9 +126,13 @@ Rails.application.routes.draw do
   # Protect Sidekiq web UI in production
   if Rails.env.production?
     Sidekiq::Web.use Rack::Auth::Basic do |username, password|
-      # Use environment variables for basic auth
-      ActiveSupport::SecurityUtils.secure_compare(username, ENV.fetch('SIDEKIQ_USERNAME', 'admin')) &&
-      ActiveSupport::SecurityUtils.secure_compare(password, ENV.fetch('SIDEKIQ_PASSWORD', 'password'))
+      # Credentials from the environment only: with none set, nobody gets in
+      # (there is no default password to guess).
+      expected_user = ENV['SIDEKIQ_USERNAME'].to_s
+      expected_password = ENV['SIDEKIQ_PASSWORD'].to_s
+      expected_user.present? && expected_password.present? &&
+        ActiveSupport::SecurityUtils.secure_compare(username.to_s, expected_user) &&
+        ActiveSupport::SecurityUtils.secure_compare(password.to_s, expected_password)
     end
   end
   

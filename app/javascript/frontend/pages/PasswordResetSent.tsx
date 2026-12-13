@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useSearchParams, Navigate } from 'react-router-dom';
 import useAuth from '../hooks/useAuth';
-import logoGreen from '../assets/logos/logo-green-nobg.png';
+import logoDarkBlue from '../assets/logos/logo-darkblue-nobg.png';
 
 const PasswordResetSent = () => {
   const { requestPasswordReset, loading, isAuthenticated } = useAuth();
@@ -43,14 +43,14 @@ const PasswordResetSent = () => {
   };
 
   return (
-    <div className="min-vh-100 d-flex align-items-center justify-content-center bg-forest-500" style={{ background: 'linear-gradient(135deg, #2c7c57 0%, #216543 100%)' }}>
+    <div className="min-vh-100 d-flex align-items-center justify-content-center" style={{ backgroundColor: '#fafafa' }}>
       <div className="container">
         <div className="row justify-content-center">
           <div className="col-md-6 col-lg-5">
             <div className="card shadow border-0">
               <div className="card-body p-4 p-md-5">
                 <div className="text-center mb-4">
-                  <img src={logoGreen} alt="Aumora" className="img-fluid mb-4" style={{ maxHeight: '80px' }} />
+                  <img src={logoDarkBlue} alt="Aumora" className="img-fluid mb-4" style={{ maxHeight: '80px' }} />
                   <h3 className="fw-bold text-forest-600 mb-3">Check Your Email</h3>
                 </div>
                 

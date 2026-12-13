@@ -264,7 +264,9 @@ Devise.setup do |config|
   # should add them to the navigational formats lists.
   #
   # The "*/*" below is required to match Internet Explorer requests.
-  # config.navigational_formats = ['*/*', :html, :turbo_stream]
+  # "*/*" is dropped so non-browser API clients (e.g. the AI service's httpx tool
+  # client) get a plain 401 instead of a 302 to the HTML sign-in page.
+  config.navigational_formats = [:html, :turbo_stream]
 
   # The default HTTP method used to sign out a resource. Default is :delete.
   config.sign_out_via = :delete

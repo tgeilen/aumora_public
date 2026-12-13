@@ -1,4 +1,4 @@
-import api from './api';
+import api, { DEMO_SESSION_KEY } from './api';
 
 export interface LoginCredentials {
   email: string;
@@ -14,7 +14,14 @@ export interface AuthResponse {
   user: {
     id: number;
     email: string;
+    demo_account?: boolean;
+    admin?: boolean;
   };
+}
+
+// A session for the shared, read-only public demo account (no login).
+export interface DemoSessionResponse extends AuthResponse {
+  portfolio_id: number;
 }
 
 export interface RegisterResponse {
@@ -65,9 +72,24 @@ const authService = {
     console.log('Login response:', response.data);
     if (response.data.token) {
       localStorage.setItem('auth_token', response.data.token);
+      localStorage.removeItem(DEMO_SESSION_KEY);
     }
     return response.data;
   },
+
+  /**
+   * Start the public demo: a session for the shared read-only demo account.
+   * The first visit builds the sample portfolio, hence the long timeout.
+   */
+  startDemo: async (): Promise<DemoSessionResponse> => {
+    const response = await api.post<DemoSessionResponse>('/demo_session', null, { timeout: 60000 });
+    localStorage.setItem('auth_token', response.data.token);
+    localStorage.setItem(DEMO_SESSION_KEY, '1');
+    return response.data;
+  },
+
+  /** Whether this browser's last session was the public demo (it may have expired). */
+  wasDemoSession: (): boolean => localStorage.getItem(DEMO_SESSION_KEY) === '1',
 
   /**
    * Register new user
@@ -121,15 +143,26 @@ const authService = {
     return response.data;
   },
 
+  /** Change your own password; the API requires the current one. */
+  changePassword: async (currentPassword: string, password: string): Promise<void> => {
+    await api.patch('/users/current', {
+      user: { current_password: currentPassword, password, password_confirmation: password },
+    });
+  },
+
   /**
    * Logout user
    */
   logout: async (): Promise<void> => {
     // The token is automatically included in the Authorization header by the API interceptor
-    // This calls the backend to add the token to the denylist
-    await api.delete('/logout');
-    // Remove token from local storage to complete the logout process on the client
-    localStorage.removeItem('auth_token');
+    // This calls the backend to add the token to the denylist. The local session
+    // ends even if that request fails (an expired token, say).
+    try {
+      await api.delete('/logout');
+    } finally {
+      localStorage.removeItem('auth_token');
+      localStorage.removeItem(DEMO_SESSION_KEY);
+    }
   },
 
   /**

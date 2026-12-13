@@ -1,0 +1,117 @@
+networks:
+  coolify:
+    external: true
+
+services:
+  # The Rails image is built ONCE, by `web`, and tagged explicitly so `worker` can
+  # reuse it. Two `build: .` services made Coolify build the identical image twice
+  # in parallel, which exhausted memory on the 4GB VM and froze it (2026-10-11).
+  # (An explicit `image:` also stops Coolify injecting its per-commit tag — the
+  # tag is fixed because SOURCE_COMMIT isn't reliably set at build time.)
+  web:
+    build: .
+    image: aumora-rails:latest
+    restart: unless-stopped
+    networks:
+      - coolify
+    environment:
+      - RAILS_ENV=production
+      - RACK_ENV=production
+      - DATABASE_URL
+      - REDIS_URL
+      - RAILS_MASTER_KEY
+      - SECRET_KEY_BASE
+      - CURRENCY_API_KEY
+      - FRONTEND_URL
+      - RAILS_HOSTS
+      # Operator secrets (blank = feature off): the /sidekiq UI login and the
+      # token POST /api/v1/etfs/sync requires.
+      - SIDEKIQ_USERNAME
+      - SIDEKIQ_PASSWORD
+      - ETF_SYNC_TOKEN
+      - RAILS_MAX_THREADS=3
+      - WEB_CONCURRENCY=2
+      # Thruster (bin/thrust) caps writing a whole response at 30s by default,
+      # which cut off every chat answer that streamed longer than that.
+      - HTTP_WRITE_TIMEOUT=600
+      - ANALYTICAL_SERVICE_URL=http://analytical:8000
+      - AI_SERVICE_URL=http://ai:8001
+    expose:
+      - "80"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:80/up || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+
+  worker:
+    # Reuses web's freshly built image; never build or pull it separately.
+    image: aumora-rails:latest
+    pull_policy: never
+    command: bundle exec sidekiq
+    restart: unless-stopped
+    networks:
+      - coolify
+    environment:
+      - RAILS_ENV=production
+      - RACK_ENV=production
+      - DATABASE_URL
+      - REDIS_URL
+      - RAILS_MASTER_KEY
+      - SECRET_KEY_BASE
+      - CURRENCY_API_KEY
+      - RAILS_MAX_THREADS=3
+      # PortfolioCacheWarmJob pre-computes valuation/risk via the analytical service.
+      - ANALYTICAL_SERVICE_URL=http://analytical:8000
+      - AI_SERVICE_URL=http://ai:8001
+
+  # Python/FastAPI analytical service (ROADMAP.md M2). Internal only — no public
+  # domain; Core reaches it by service name on the coolify network.
+  analytical:
+    build: ./services/analytical
+    restart: unless-stopped
+    networks:
+      - coolify
+    environment:
+      - DATABASE_URL
+      # SEC EDGAR contact ("App name contact@domain"), required by the SEC for its
+      # free XBRL API. Blank -> annual financials fall back to Yahoo.
+      - SEC_USER_AGENT
+    mem_limit: 512m
+    expose:
+      - "8000"
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:8000/health')\" || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  # Python/FastAPI AI intelligence service (ROADMAP.md M3). Internal only — no
+  # public domain; Core reaches it by service name on the coolify network. It
+  # narrates the portfolio via Claude and holds no portfolio math (VISION.md §6.1).
+  ai:
+    build: ./services/ai
+    restart: unless-stopped
+    networks:
+      - coolify
+    environment:
+      - AI_PROVIDER
+      - ANTHROPIC_API_KEY
+      - DEEPSEEK_API_KEY
+      - DEEPSEEK_BASE_URL
+      - AI_MODEL
+      - AI_MAX_TOKENS
+      # Core base URL for tool callbacks (read-only). `web` fronts Rails with
+      # Thrust on port 80, so it's reached as http://web on this network.
+      - CORE_BASE_URL=http://web
+    mem_limit: 256m
+    expose:
+      - "8001"
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:8001/health')\" || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s

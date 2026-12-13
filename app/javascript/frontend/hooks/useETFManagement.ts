@@ -16,6 +16,7 @@ export const useETFManagement = (portfolioId: number) => {
     shares: 0,
     purchase_price: undefined,
     purchase_date: undefined,
+    purchase_currency: 'EUR',
   });
 
   // Add ETF mutation
@@ -113,7 +114,8 @@ export const useETFManagement = (portfolioId: number) => {
       etf_id: 0,
       shares: 0,
       purchase_price: undefined,
-      purchase_date: undefined
+      purchase_date: undefined,
+      purchase_currency: 'EUR',
     });
     setSelectedEntry(null);
     setEtfSearchTerm('');

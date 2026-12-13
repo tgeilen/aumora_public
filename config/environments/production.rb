@@ -46,30 +46,46 @@ Rails.application.configure do
   # Don't log any deprecations.
   config.active_support.report_deprecations = false
 
-  # Replace the default in-process memory cache store with a durable alternative.
-  # config.cache_store = :mem_cache_store
+  # Shared Redis cache (web + worker), so background warm-up jobs fill what the
+  # API serves and caches survive deploys. Own db (1) — Sidekiq lives in db 0
+  # with noeviction; every entry here carries a TTL. Falls back to memory when
+  # REDIS_URL is unset (e.g. asset precompile).
+  if ENV["REDIS_URL"].present?
+    cache_url = ENV["REDIS_URL"].sub(%r{/\d+\z}, "").chomp("/") + "/1"
+    config.cache_store = :redis_cache_store, {
+      url: cache_url, namespace: "aumora", expires_in: 1.day,
+      pool: { size: ENV.fetch("RAILS_MAX_THREADS", 5).to_i + 6 },
+      connect_timeout: 2, read_timeout: 2, write_timeout: 2, reconnect_attempts: 1,
+      error_handler: ->(method:, returning:, exception:) {
+        Rails.logger.warn("Rails.cache #{method} failed: #{exception.class}: #{exception.message}")
+      }
+    }
+  end
+
+  # Gzip JSON responses (look-through/ETF holdings payloads are large), but never
+  # the NDJSON chat stream: it must reach the client chunk by chunk.
+  config.middleware.use Rack::Deflater,
+    if: ->(env, _status, headers, _body) {
+      !env["PATH_INFO"].to_s.include?("/stream") &&
+        !headers["content-type"].to_s.include?("ndjson") &&
+        !headers["content-type"].to_s.include?("event-stream")
+    }
 
   # Replace the default in-process and non-durable queuing backend for Active Job.
   # config.active_job.queue_adapter = :resque
 
-  # Ignore bad email addresses and do not raise email delivery errors.
-  # Set this to true and configure the email server for immediate delivery to raise delivery errors.
-  config.action_mailer.raise_delivery_errors = true
-  config.action_mailer.perform_deliveries = true
-  config.action_mailer.delivery_method = :smtp
+  config.action_mailer.perform_deliveries = false
 
-  # Set host to be used by links generated in mailer templates.
-  config.action_mailer.default_url_options = { host: "example.com", protocol: 'https' }
+  # Allow hosts configured via env var (comma-separated).
+  if ENV["RAILS_HOSTS"].present?
+    ENV["RAILS_HOSTS"].split(",").each { |host| config.hosts << host.strip }
+  end
 
-  # Mailgun SMTP configuration (EU servers with verified domain)
-  config.action_mailer.smtp_settings = {
-    user_name: "info@mail.aumora.tech",
-    password: ENV['MAILGUN_PW'],
-    address: "smtp.eu.mailgun.org",
-    port: 587,
-    authentication: :plain,
-    enable_starttls_auto: true
-  }
+  # Trust internal service-to-service calls on the Docker network. The AI service
+  # reaches Core for tool callbacks as http://web (its CORE_BASE_URL), so the Host
+  # header is the bare service name — allow it, or host authorization 403s every
+  # tool call. Only reachable on the internal `coolify` network, never publicly.
+  config.hosts << "web"
 
   # Enable locale fallbacks for I18n (makes lookups for any locale fall back to
   # the I18n.default_locale when a translation cannot be found).
@@ -88,5 +104,5 @@ Rails.application.configure do
   # ]
   #
   # Skip DNS rebinding protection for the default health check endpoint.
-  # config.host_authorization = { exclude: ->(request) { request.path == "/up" } }
+  config.host_authorization = { exclude: ->(request) { request.path == "/up" } }
 end

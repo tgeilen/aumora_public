@@ -19,18 +19,9 @@ module Api
           return
         end
         
-        Rails.logger.info "User found: #{user.email}, confirmed: #{user.confirmed?}"
-        
+        Rails.logger.info "User found: #{user.email}"
+
         if user.valid_password?(password)
-          # Check if user's email is confirmed
-          unless user.confirmed?
-            Rails.logger.warn "Login failed: Email not confirmed for user #{user.email}"
-            return render json: { 
-              error: 'Please confirm your email address before signing in.',
-              confirmation_required: true 
-            }, status: :unauthorized
-          end
-          
           Rails.logger.info "Password valid for user #{user.email}, signing in"
           
           # Sign in the user with Devise - this generates the JWT token automatically
@@ -43,7 +34,7 @@ module Api
           
           # Return user with token
           render json: {
-            user: user.as_json(only: [:id, :email, :created_at, :updated_at]),
+            user: user.as_json(only: [:id, :email, :admin, :created_at, :updated_at]),
             token: token
           }, status: :ok
         else
@@ -54,7 +45,10 @@ module Api
 
       # DELETE /api/v1/logout
       def destroy
-        # Simply return no content and let Devise JWT handle token revocation
+        # Devise JWT revokes the bearer token (revocation_requests); sign_out also
+        # clears the session cookie that sign_in set at login — otherwise the
+        # browser stays authenticated by cookie after logging out.
+        sign_out(current_user)
         head :no_content
       end
 

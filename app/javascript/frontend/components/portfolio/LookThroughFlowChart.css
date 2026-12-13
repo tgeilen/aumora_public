@@ -1,0 +1,40 @@
+/* Look-through flow chart (app + landing page). Brand navy, ETF lavender, zinc. */
+.ltf { margin: 0; font-family: 'Inter', system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+.ltf svg { display: block; overflow: visible; }
+.ltf figcaption { margin-top: 12px; font-size: 0.85rem; line-height: 1.55; color: #52525b; min-height: 2.8em; max-width: 46em; }
+
+.ltf-head { font-size: 11px; fill: #a1a1aa; }
+
+.ltf-ribbon { fill: #000537; opacity: 0.07; transition: opacity 0.2s ease; }
+.ltf-ribbon.is-other { fill: #a1a1aa; opacity: 0.16; }
+.ltf-ribbon.is-active { opacity: 0.55; }
+.ltf-ribbon.is-other.is-active { opacity: 0.38; }
+
+.ltf-bar-etf { fill: #000537; }
+.ltf-bar-stock { fill: #8c9fd4; }
+.ltf-bar-company { fill: #000537; }
+.ltf-bar-other { fill: #a1a1aa; }
+
+.ltf-src-label { font-size: 12px; font-weight: 600; fill: #71717a; transition: fill 0.2s ease; }
+.ltf-src.is-lit .ltf-src-label { fill: #000537; }
+.ltf-pct { font-weight: 400; fill: #a1a1aa; }
+
+.ltf-tgt { cursor: pointer; outline: none; }
+.ltf-hit { fill: transparent; transition: fill 0.15s ease; }
+.ltf-tgt:hover .ltf-hit { fill: #fafafa; }
+.ltf-tgt:focus-visible .ltf-hit { stroke: #000537; stroke-width: 1.5; }
+.ltf-tgt-label { font-size: 13px; font-weight: 600; fill: #71717a; }
+.ltf-tgt-name { font-size: 11px; fill: #a1a1aa; }
+.ltf-tgt.is-active .ltf-tgt-label { fill: #000537; }
+.ltf-tgt.is-active .ltf-pct { fill: #000537; font-weight: 600; }
+
+.ltf-compact .ltf-src-label { font-size: 11px; }
+.ltf-compact .ltf-tgt-label { font-size: 12px; }
+
+/* One load moment (landing page): ribbons draw out from the positions. */
+.ltf-animate .ltf-reveal { transform-origin: 0 0; animation: ltf-reveal 1.5s cubic-bezier(0.22, 0.61, 0.36, 1) 0.25s both; }
+@keyframes ltf-reveal { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@media (prefers-reduced-motion: reduce) {
+  .ltf-animate .ltf-reveal { animation: none; }
+  .ltf-ribbon, .ltf-src-label, .ltf-hit { transition: none; }
+}

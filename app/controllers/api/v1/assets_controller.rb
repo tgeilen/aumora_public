@@ -37,7 +37,8 @@ module Api
       end
       
       def show
-        asset = Asset.find(params[:id])
+        # Live quote: the instrument page and the add-position form show it.
+        asset = LivePrice.ensure!(Asset.find(params[:id]))
         
         # Get ETFs that hold this asset
         etf_weights = asset.etf_weights(params[:as_of_date])

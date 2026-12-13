@@ -205,11 +205,13 @@ module EtfData
             holding[:country] = country if country.present?
             holding[:price] = price if price.present?
             holding[:currency] = currency if currency.present?
+            isin = column_mapping[:isin] && row[column_mapping[:isin]].to_s.strip.upcase
+            holding[:isin] = isin if isin.to_s.match?(/\A[A-Z]{2}[A-Z0-9]{9}\d\z/)
             
             Rails.logger.debug("Adding holding: #{holding.inspect}")
             
-            # Only add if we haven't seen this exact holding before
-            holdings << holding unless holdings.any? { |h| h[:identifier] == identifier && h[:as_of_date] == @as_of_date }
+            # Keep repeated tickers (an issuer's several bonds, share lines): Etf#update_holdings_from_data sums them per asset.
+            holdings << holding
           end
         rescue => e
           Rails.logger.error("Error processing row in IsharesEquityParser: #{e.message}")
@@ -297,6 +299,7 @@ module EtfData
             asset_class: headers.find { |h| h == 'asset class' },
             weight: headers.find { |h| h.include?('weight') },
             country: headers.find { |h| h == 'location' },
+            isin: headers.find { |h| h == 'isin' },
             price: price_header,
             currency: currency_header
           }
@@ -309,6 +312,7 @@ module EtfData
             asset_class: headers.find { |h| h == 'anlageklasse' },
             weight: headers.find { |h| h.include?('gewichtung') || h.include?('(%)') },
             country: headers.find { |h| h == 'standort' },
+            isin: headers.find { |h| h == 'isin' },
             price: price_header,
             currency: currency_header
           }
@@ -355,6 +359,7 @@ module EtfData
         asset_class_idx = headers.find_index { |h| h&.downcase == 'anlageklasse' || h&.downcase == 'asset class' }
         weight_idx = headers.find_index { |h| h&.downcase&.include?('gewichtung') || h&.downcase&.include?('weight') }
         country_idx = headers.find_index { |h| h&.downcase == 'standort' || h&.downcase == 'location' }
+        isin_idx = headers.find_index { |h| h&.downcase == 'isin' }
         
         # More flexible price/currency column detection
         price_idx = headers.find_index { |h| h&.downcase == 'preis' || h&.downcase == 'price' || h&.downcase == 'kurs' || h&.downcase == 'market price' || 
@@ -490,6 +495,8 @@ module EtfData
             holding[:sector] = sector if sector.present?
             holding[:asset_class] = asset_class if asset_class.present?
             holding[:country] = country if country.present?
+            manual_isin = isin_idx && row[isin_idx].to_s.strip.upcase
+            holding[:isin] = manual_isin if manual_isin.to_s.match?(/\A[A-Z]{2}[A-Z0-9]{9}\d\z/)
             holding[:price] = price if price.present?
             holding[:currency] = currency if currency.present?
             

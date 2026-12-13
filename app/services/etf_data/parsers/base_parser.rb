@@ -210,24 +210,33 @@ module EtfData
       def normalize_sector(sector)
         return nil unless sector.present?
         
-        # Map from sector abbreviations to full names
+        # Map from sector abbreviations/English to German iShares taxonomy
         sector_mapping = {
-          'IT' => 'Information Technology',
-          'COMM' => 'Communication Services',
-          'COMMUN SVC' => 'Communication Services',
-          'CONS DISC' => 'Consumer Discretionary',
-          'CONS STAP' => 'Consumer Staples',
-          'HEALTH' => 'Healthcare',
-          'FIN' => 'Financials',
-          'INDU' => 'Industrials',
-          'INDUSTR' => 'Industrials',
-          'TECH' => 'Information Technology',
-          'MAT' => 'Materials',
-          'MATERIALS' => 'Materials',
-          'ENERGY' => 'Energy',
-          'REAL EST' => 'Real Estate',
-          'UTILITY' => 'Utilities',
-          'UTIL' => 'Utilities'
+          'IT'                     => 'Technologie',
+          'TECH'                   => 'Technologie',
+          'INFORMATION TECHNOLOGY' => 'Technologie',
+          'COMM'                   => 'Kommunikation',
+          'COMMUN SVC'             => 'Kommunikation',
+          'COMMUNICATION SERVICES' => 'Kommunikation',
+          'CONS DISC'              => 'Zyklische Konsumgüter',
+          'CONSUMER DISCRETIONARY' => 'Zyklische Konsumgüter',
+          'CONS STAP'              => 'Nicht-zyklische Konsumgüter',
+          'CONSUMER STAPLES'       => 'Nicht-zyklische Konsumgüter',
+          'HEALTH'                 => 'Gesundheitsversorgung',
+          'HEALTHCARE'             => 'Gesundheitsversorgung',
+          'FIN'                    => 'Finanzinstitute',
+          'FINANCIALS'             => 'Finanzinstitute',
+          'INDU'                   => 'Industrie',
+          'INDUSTR'                => 'Industrie',
+          'INDUSTRIALS'            => 'Industrie',
+          'MAT'                    => 'Materialien',
+          'MATERIALS'              => 'Materialien',
+          'ENERGY'                 => 'Energie',
+          'REAL EST'               => 'Immobilien',
+          'REAL ESTATE'            => 'Immobilien',
+          'UTILITY'                => 'Versorger',
+          'UTIL'                   => 'Versorger',
+          'UTILITIES'              => 'Versorger',
         }
         
         return sector_mapping[sector.upcase] || sector
@@ -305,14 +314,13 @@ module EtfData
         # Check if this is a summary row for a sector, which we want to skip
         return true if ticker.blank? || name.blank?
         
-        sector_indicators = [
-          'sector subtotal', 'sektor zwischensumme', 'total', 'gesamt',
-          'subtotal', 'zwischensumme', 'summe', 'summary'
-        ]
-        
-        name_downcase = name.downcase
-        sector_indicators.any? { |indicator| name_downcase.include?(indicator) }
+        # Only a name that IS a summary label counts. A substring match dropped
+        # real holdings: TotalEnergies ("total") was missing from every fund,
+        # 15% of the STOXX 600 Oil & Gas ETF.
+        SUMMARY_ROW_NAME.match?(name.strip)
       end
+
+      SUMMARY_ROW_NAME = /\A(?:sector subtotal|sektor zwischensumme|subtotal|zwischensumme|total|gesamt|summe|summary)\b[\s:\-]*\z/i
       
       def determine_column_mapping(headers)
         # Convert headers to strings for comparison

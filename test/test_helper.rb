@@ -1,6 +1,10 @@
 ENV["RAILS_ENV"] ||= "test"
 require_relative "../config/environment"
 require "rails/test_help"
+require "minitest/mock" # provides Object#stub used in service tests
+
+# No live Yahoo quotes from tests; LivePriceTest switches it on with a stub.
+LivePrice.enabled = false
 
 module ActiveSupport
   class TestCase

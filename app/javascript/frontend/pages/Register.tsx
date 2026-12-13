@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import useAuth from '../hooks/useAuth';
-import logoGreen from '../assets/logos/logo-green-nobg.png';
+import logoDarkBlue from '../assets/logos/logo-darkblue-nobg.png';
 
 const Register = () => {
-  const { register, isAuthenticated, loading, error } = useAuth();
+  const { register, isAuthenticated, isGuest, loading, error } = useAuth();
   const navigate = useNavigate();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -36,20 +36,20 @@ const Register = () => {
     }
   };
 
-  if (isAuthenticated) {
+  if (isAuthenticated && !isGuest) { // a demo visitor may still sign in or sign up
     return <Navigate to="/" />;
   }
 
   return (
-    <div className="min-vh-100 d-flex align-items-center justify-content-center bg-forest-500" style={{ background: 'linear-gradient(135deg, #2c7c57 0%, #216543 100%)' }}>
+    <div className="min-vh-100 d-flex align-items-center justify-content-center" style={{ backgroundColor: '#fafafa' }}>
       <div className="container">
         <div className="row justify-content-center">
           <div className="col-md-6 col-lg-5">
             <div className="card shadow border-0">
               <div className="card-body p-4 p-md-5">
                 <div className="text-center mb-4">
-                  <img src={logoGreen} alt="Aumora" className="img-fluid mb-4" style={{ maxHeight: '80px' }} />
-                  <h3 className="fw-bold text-forest-600 mb-3">Create a new account</h3>
+                  <img src={logoDarkBlue} alt="Aumora" className="img-fluid mb-4" style={{ maxHeight: '80px' }} />
+                  <h3 className="fw-semibold mb-3" style={{ color: '#000537' }}>Create a new account</h3>
                 </div>
                 
                 <form className="mb-3" onSubmit={handleSubmit}>
@@ -116,10 +116,16 @@ const Register = () => {
 
                   <div className="text-center">
                     <Link to="/login" className="text-decoration-none">
-                      Already have an account? <span className="fw-semibold text-forest-600">Sign in</span>
+                      Already have an account? <span className="fw-semibold" style={{ color: '#000537' }}>Sign in</span>
                     </Link>
                   </div>
                 </form>
+
+                <div className="text-center pt-3" style={{ borderTop: '1px solid #f4f4f5', fontSize: '0.85rem' }}>
+                  <Link to="/demo" className="text-decoration-none text-muted">
+                    Not ready yet? <span className="fw-semibold" style={{ color: '#000537' }}>Explore the demo</span>
+                  </Link>
+                </div>
               </div>
             </div>
           </div>

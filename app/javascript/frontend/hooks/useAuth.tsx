@@ -1,9 +1,14 @@
 import React, { createContext, useContext, ReactNode, useState, useEffect, useCallback, useMemo } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import authService, { LoginCredentials, RegisterData, PasswordResetData } from '../services/auth';
 
 interface User {
   id: number;
   email: string;
+  // The shared, read-only public demo account (no login).
+  demo_account?: boolean;
+  // May manage users at /admin.
+  admin?: boolean;
 }
 
 interface AuthContextType {
@@ -18,6 +23,10 @@ interface AuthContextType {
   resetPassword: (data: PasswordResetData) => Promise<{ message: string; success: boolean }>;
   logout: () => Promise<void>;
   isAuthenticated: boolean;
+  // Visitor exploring the public demo: read-only, recorded chat answers.
+  isGuest: boolean;
+  // Signs in as the demo account; resolves to the demo portfolio's id.
+  startDemo: () => Promise<number>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -27,6 +36,9 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
+  // Used to wipe cached queries on any session change so one account never sees
+  // another's data across a login/logout in the same browser tab.
+  const queryClient = useQueryClient();
 
   // Check if user is already logged in
   useEffect(() => {
@@ -54,6 +66,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     try {
       setLoading(true);
       setError(null);
+      // Drop any cache left from a previous session before the new user loads.
+      queryClient.clear();
       const response = await authService.login(credentials);
       setUser(response.user);
       setIsAuthenticated(true);
@@ -68,7 +82,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [queryClient]);
 
   const register = useCallback(async (data: RegisterData) => {
     try {
@@ -159,14 +173,27 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     try {
       setLoading(true);
       await authService.logout();
-      setUser(null);
-      setIsAuthenticated(false);
     } catch (err) {
       console.error('Logout failed:', err);
     } finally {
+      setUser(null);
+      setIsAuthenticated(false);
+      // Clear cached queries even if the logout request failed — the local
+      // session is ending either way, so the prior user's data must not linger.
+      queryClient.clear();
       setLoading(false);
     }
-  }, []);
+  }, [queryClient]);
+
+  const startDemo = useCallback(async () => {
+    queryClient.clear();
+    const response = await authService.startDemo();
+    setUser(response.user);
+    setIsAuthenticated(true);
+    return response.portfolio_id;
+  }, [queryClient]);
+
+  const isGuest = !!user?.demo_account;
 
   const value = useMemo(() => ({
     user,
@@ -179,8 +206,10 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     requestPasswordReset,
     resetPassword,
     logout,
-    isAuthenticated
-  }), [user, loading, error, login, register, confirmEmail, resendConfirmation, requestPasswordReset, resetPassword, logout, isAuthenticated]);
+    isAuthenticated,
+    isGuest,
+    startDemo,
+  }), [user, loading, error, login, register, confirmEmail, resendConfirmation, requestPasswordReset, resetPassword, logout, isAuthenticated, isGuest, startDemo]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 };

@@ -63,10 +63,27 @@ module Api
         end
       end
       
-      # PUT/PATCH /api/v1/users/:id
+      # PATCH /api/v1/users/active_portfolio
+      def update_active_portfolio
+        portfolio_id = params[:portfolio_id]
+
+        if portfolio_id.nil?
+          current_user.update!(active_portfolio: nil)
+          return render json: { active_portfolio_id: nil }
+        end
+
+        portfolio = current_user.portfolios.find_by(id: portfolio_id)
+        return render json: { error: 'Portfolio not found' }, status: :not_found unless portfolio
+
+        current_user.update!(active_portfolio: portfolio)
+        render json: { active_portfolio_id: portfolio.id }
+      end
+
+      # PUT/PATCH /api/v1/users/current — change your own password. Needs the
+      # current one, so a stolen token alone can't lock the owner out.
       def update
-        if @user.update(user_params)
-          render json: @user
+        if @user.update_with_password(password_change_params)
+          render json: @user.as_json(only: [:id, :email, :admin, :demo_account])
         else
           render json: { errors: @user.errors.full_messages }, status: :unprocessable_entity
         end
@@ -80,16 +97,22 @@ module Api
       
       private
       
+      # Only ever the signed-in user: another user's id is "not found", so no
+      # one can read, change or delete an account that isn't theirs.
       def set_user
-        @user = if params[:id] == 'current'
-                  current_user
-                else
-                  User.find(params[:id])
-                end
+        if params[:id] == 'current' || params[:id].to_s == current_user.id.to_s
+          @user = current_user
+        else
+          render json: { error: 'Not found' }, status: :not_found
+        end
       end
       
       def user_params
         params.require(:user).permit(:email, :password, :password_confirmation)
+      end
+
+      def password_change_params
+        params.require(:user).permit(:current_password, :password, :password_confirmation)
       end
     end
   end

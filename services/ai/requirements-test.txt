@@ -1,0 +1,9 @@
+# Test/CI deps only — excludes uvicorn so the suite runs fast and offline. The
+# Anthropic client is dependency-injected in the endpoint and stubbed in tests,
+# so no API key or network is needed to run them.
+fastapi>=0.110
+pydantic>=2.6
+anthropic>=0.69
+pytest>=8
+httpx>=0.27
+ruff>=0.4

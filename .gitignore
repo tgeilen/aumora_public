@@ -48,6 +48,12 @@ __pycache__/
 *.pyd
 .Python
 
+# Python services (services/*) local envs and tool caches
+.venv/
+.pytest_cache/
+.ruff_cache/
+
 # Proxy/testing scripts (if not needed for production)
 /swiftshadows.py
 
+dump.txt

@@ -34,6 +34,8 @@ gem "creek"
 gem "sidekiq"
 # Cron jobs for Sidekiq
 gem "sidekiq-cron"
+# Rails.cache in production (separate Redis db from Sidekiq)
+gem "redis", "~> 5.4"
 # Cron jobs for Rails
 gem "whenever", require: false
 # Bulk insert/update data

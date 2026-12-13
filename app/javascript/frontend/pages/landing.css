@@ -1,0 +1,204 @@
+/* Public landing page, in the tobigeilen.com language: Inter only, navy
+   #000537 for headings and actions, zinc for text, hairline-bordered cards.
+   Scoped under .lp so it never touches the app's styles. */
+
+.lp {
+  --navy: #000537;
+  --navy-hover: #10186a;
+  --text: #52525b;      /* zinc-600: body */
+  --muted: #71717a;     /* zinc-500 */
+  --faint: #a1a1aa;     /* zinc-400 */
+  --line: #ececee;      /* hairline */
+  --panel: #fafafa;     /* zinc-50 */
+  --chip: #f4f4f5;      /* zinc-100 */
+
+  background: #fff;
+  color: var(--text);
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  font-size: 16px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+.lp *, .lp *::before, .lp *::after { box-sizing: border-box; }
+
+.lp-wrap { max-width: 1120px; margin: 0 auto; padding-left: 24px; padding-right: 24px; }
+
+.lp h1, .lp h2, .lp h3 { color: var(--navy); font-weight: 600; letter-spacing: -0.025em; margin: 0; }
+.lp h1 { font-size: clamp(2.4rem, 5.4vw, 3.75rem); line-height: 1.05; max-width: 15ch; text-wrap: balance; }
+.lp h2 { font-size: clamp(1.6rem, 2.6vw, 2.1rem); line-height: 1.15; }
+.lp h3 { font-size: 1.35rem; line-height: 1.25; }
+.lp p { margin: 0; }
+
+/* Links and buttons */
+.lp a { text-decoration: none; }
+.lp a:focus-visible { outline: 2px solid var(--navy); outline-offset: 3px; border-radius: 8px; }
+
+.lp-btn {
+  display: inline-flex; align-items: center;
+  background: var(--navy); color: #fff !important;
+  font-size: 0.95rem; font-weight: 500;
+  padding: 11px 20px; border-radius: 10px;
+  border: 1px solid var(--navy);
+  transition: background-color 0.15s ease;
+}
+.lp-btn:hover { background: var(--navy-hover); }
+.lp-btn-sm { font-size: 0.875rem; padding: 7px 14px; border-radius: 8px; }
+.lp-btn-ghost { background: #fff; color: var(--navy) !important; border-color: #e4e4e7; }
+.lp-btn-ghost:hover { background: var(--panel); }
+
+.lp-navlink { color: var(--muted) !important; font-size: 0.9rem; transition: color 0.15s ease; }
+.lp-navlink:hover { color: var(--navy) !important; }
+
+.lp-pill {
+  display: inline-block;
+  font-size: 0.8rem; font-weight: 500;
+  color: #fff; background: var(--navy);
+  border-radius: 999px; padding: 3px 11px;
+}
+.lp-pill-quiet { color: var(--navy); background: var(--chip); }
+
+/* Nav */
+.lp-nav { border-bottom: 1px solid var(--line); position: sticky; top: 0; background: rgba(255, 255, 255, 0.92); backdrop-filter: blur(8px); z-index: 10; }
+.lp-nav-inner { display: flex; align-items: center; justify-content: space-between; height: 60px; }
+.lp-nav-links { display: flex; align-items: center; gap: 24px; }
+
+/* Hero */
+.lp-hero { padding-top: clamp(48px, 8vw, 96px); }
+.lp-lede { margin-top: 22px !important; font-size: 1.15rem; line-height: 1.65; color: var(--muted); max-width: 40em; }
+.lp-ctas { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 32px; }
+
+/* Browser-window frame around app screens, with a caption on what to read */
+.lp-figure { margin: 0; }
+.lp-figure figcaption { margin-top: 12px; font-size: 0.875rem; color: var(--muted); max-width: 60em; }
+.lp-frame { border: 1px solid var(--line); border-radius: 14px; background: #fff; overflow: hidden; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03); }
+.lp-frame-bar { display: flex; align-items: center; gap: 14px; height: 38px; padding: 0 14px; background: var(--panel); border-bottom: 1px solid var(--line); }
+.lp-dots { display: inline-flex; gap: 6px; }
+.lp-dots i { width: 9px; height: 9px; border-radius: 50%; background: #e4e4e7; display: block; }
+.lp-frame-tab { font-size: 0.75rem; color: var(--faint); }
+.lp-frame-body { background: #fff; }
+.lp-frame-body img { display: block; width: 100%; height: auto; }
+
+.lp-hero-frame { margin-top: clamp(40px, 6vw, 64px); }
+.lp-app-card { padding: clamp(16px, 3vw, 32px); }
+.lp-app-card-title { color: var(--navy); font-weight: 600; font-size: 0.95rem; margin-bottom: 18px; }
+
+/* Facts the statement doesn't show */
+.lp-facts {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px;
+  margin-top: 32px;
+}
+.lp-fact { border: 1px solid var(--line); border-radius: 12px; padding: 20px 22px; }
+.lp-fact-head { color: var(--navy); font-weight: 600; font-size: 0.95rem; margin-bottom: 6px; }
+.lp-fact p { font-size: 0.92rem; color: var(--muted); }
+
+/* How it works: a real sequence, so numbered */
+.lp-how { padding-top: clamp(80px, 10vw, 120px); }
+.lp-steps {
+  list-style: none; margin: 32px 0 0; padding: 0; counter-reset: step;
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px;
+}
+.lp-steps li { counter-increment: step; border-top: 1px solid var(--line); padding-top: 20px; }
+.lp-steps li::before {
+  content: counter(step);
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 26px; height: 26px; border-radius: 50%;
+  background: var(--navy); color: #fff; font-size: 0.8rem; font-weight: 600;
+}
+.lp-steps h3 { font-size: 1.1rem; margin-top: 14px; }
+.lp-steps p { margin-top: 8px !important; font-size: 0.95rem; color: var(--muted); }
+
+/* Features */
+.lp-features { padding-top: clamp(72px, 9vw, 112px); }
+.lp-feature {
+  display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: clamp(28px, 5vw, 64px); align-items: start;
+  padding: clamp(36px, 5vw, 56px) 0;
+  border-top: 1px solid var(--line);
+}
+/* Wide screens get the full width: copy above, screen below, legible. */
+.lp-feature-wide { grid-template-columns: minmax(0, 1fr); gap: 28px; }
+.lp-feature-wide .lp-feature-copy { max-width: 44em; }
+.lp-feature-copy h3 { margin-top: 14px; }
+.lp-feature-copy p { margin-top: 12px !important; color: var(--muted); }
+
+.lp-try { margin-top: 28px; }
+.lp-try-label { font-size: 0.85rem; font-weight: 500; color: var(--navy); margin-bottom: 10px; }
+.lp-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.lp-chip {
+  font-size: 0.85rem; color: var(--navy) !important;
+  border: 1px solid #e4e4e7; border-radius: 999px; padding: 5px 12px;
+  transition: background-color 0.15s ease;
+}
+.lp-chip:hover { background: var(--panel); }
+
+/* The Ask conversation, set in HTML */
+.lp-chat { padding: clamp(18px, 3vw, 28px); font-size: 0.9rem; color: #27272a; }
+.lp-chat-q {
+  margin-left: auto; width: fit-content; max-width: 85%;
+  background: var(--navy); color: #fff; border-radius: 16px 16px 4px 16px; padding: 9px 14px;
+}
+.lp-chat-tool { margin-top: 16px; font-size: 0.78rem; color: var(--faint); }
+.lp-chat-card { margin-top: 8px; border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+.lp-chat-card-head { display: flex; justify-content: space-between; gap: 12px; font-weight: 600; color: var(--navy); margin-bottom: 8px; }
+.lp-num, .lp-chat-table td { font-variant-numeric: tabular-nums; }
+.lp-chat-card-head .lp-num { font-weight: 500; color: var(--muted); white-space: nowrap; }
+.lp-chat-table { width: 100%; border-collapse: collapse; font-size: 0.83rem; }
+.lp-chat-table th, .lp-chat-table td { padding: 7px 0; border-top: 1px solid var(--chip); text-align: right; font-weight: 400; }
+.lp-chat-table thead th { border-top: 0; font-size: 0.75rem; color: var(--faint); padding-top: 2px; }
+.lp-chat-table th:first-child { text-align: left; }
+.lp-chat-table tbody th { color: #3f3f46; padding-right: 12px; }
+.lp-chat-table td { color: var(--muted); padding-left: 12px; white-space: nowrap; }
+.lp-chat-table td.lp-chat-after { color: var(--navy); font-weight: 600; }
+.lp-chat-a { margin-top: 16px; line-height: 1.6; }
+.lp-chat-a ul { margin: 10px 0 0; padding-left: 18px; }
+.lp-chat-a li { margin-top: 6px; }
+.lp-chat-a strong { color: var(--navy); font-weight: 600; }
+.lp-chat-note { margin-top: 10px !important; color: var(--muted); font-size: 0.85rem; }
+
+/* Also in the app: words, not screenshots */
+.lp-also { padding-top: clamp(56px, 7vw, 88px); }
+.lp-also-grid {
+  margin: 28px 0 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px 32px;
+}
+.lp-also-grid > div { border-top: 1px solid var(--line); padding-top: 16px; }
+.lp-also-grid dt { color: var(--navy); font-weight: 600; font-size: 0.95rem; }
+.lp-also-grid dd { margin: 6px 0 0; font-size: 0.9rem; color: var(--muted); }
+
+/* Principle + closing call to action */
+.lp-principle {
+  margin-top: clamp(64px, 8vw, 104px);
+  display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 24px 48px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 16px;
+  padding: clamp(28px, 5vw, 56px);
+}
+.lp-principle p { margin-top: 12px !important; color: var(--muted); max-width: 34em; font-size: 1.05rem; }
+.lp-principle .lp-ctas { margin-top: 0; }
+
+/* Footer */
+.lp-foot {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px 24px;
+  margin-top: clamp(48px, 6vw, 80px); padding-top: 24px; padding-bottom: 40px;
+  border-top: 1px solid var(--line); font-size: 0.85rem; color: var(--faint);
+}
+.lp-foot span { flex: 1; min-width: 14em; }
+
+@media (max-width: 860px) {
+  .lp-feature { grid-template-columns: minmax(0, 1fr); }
+  .lp-facts, .lp-steps, .lp-also-grid { grid-template-columns: minmax(0, 1fr); }
+  .lp-steps { gap: 24px; }
+}
+@media (min-width: 861px) and (max-width: 1040px) {
+  .lp-also-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 520px) {
+  .lp-nav-links { gap: 16px; }
+  .lp-hide-sm { display: none; }
+  /* Wide app screens stay readable on a phone: they scroll sideways instead of shrinking. */
+  .lp-feature-wide .lp-frame-body { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .lp-feature-wide .lp-frame-body img { width: 680px; max-width: none; }
+  .lp-feature-wide .lp-frame-body img.lp-shot-xwide { width: 980px; }
+  .lp-chat-change { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lp-btn, .lp-navlink, .lp-chip { transition: none; }
+}

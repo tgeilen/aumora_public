@@ -42,9 +42,10 @@ class ScheduledEtfSyncJob < ApplicationJob
       
       Rails.logger.info("[ScheduledEtfSyncJob] Imported #{etfs.size} ETFs")
 
-      # Step 2: Queue jobs to fetch holdings for each ETF with staggered execution
+      # Step 2: Queue jobs spread over the day — each EtfDataFetchJob handles
+      #         URL discovery (if missing) and holdings fetching for its ETF.
       etf_sync_job = EtfSyncJob.perform_later(etfs.pluck(:id), force_fetch: true)
-      
+
       elapsed = Time.current - start_time
       Rails.logger.info("[ScheduledEtfSyncJob] ETF sync initiated successfully in #{elapsed.round(2)}s, job ID: #{etf_sync_job.job_id}")
       

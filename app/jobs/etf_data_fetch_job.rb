@@ -37,7 +37,9 @@ class EtfDataFetchJob < ApplicationJob
       # Fetch a specific ETF
       etf = Etf.find_by(id: etf_id)
       if etf
-        fetch_etf_data(etf, options)
+        result = fetch_etf_data(etf, options)
+        warm_holding_portfolios(etf) if result
+        result
       else
         Rails.logger.error("[EtfDataFetchJob] Failed to fetch ETF with ID #{etf_id}: ETF not found")
       end
@@ -127,6 +129,14 @@ class EtfDataFetchJob < ApplicationJob
 
   private
 
+  # New constituents re-key the look-through views of portfolios holding it.
+  def warm_holding_portfolios(etf)
+    ids = PortfolioEntry.where(etf_id: etf.id).distinct.pluck(:portfolio_id)
+    PortfolioCacheWarmJob.perform_later(ids) if ids.any?
+  rescue StandardError => e
+    Rails.logger.warn("[EtfDataFetchJob] cache warm-up not enqueued: #{e.message}")
+  end
+
   # Interruptible sleep that respects shutdown signals
   def interruptible_sleep(duration)
     end_time = Time.current + duration
@@ -139,6 +149,7 @@ class EtfDataFetchJob < ApplicationJob
   end
 
   def fetch_etf_data(etf, options = {})
+    options = options.with_indifferent_access
     provider = etf.provider
     
     # Skip if no provider

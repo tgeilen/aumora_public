@@ -30,7 +30,7 @@ module Api
       end
       
       def show
-        etf = Etf.find(params[:id])
+        etf = LivePrice.ensure!(Etf.find(params[:id]))
         
         render json: {
           etf: etf.as_json(except: [:created_at, :updated_at], 

@@ -31,22 +31,7 @@ Rails.application.configure do
   # Store uploaded files on the local file system (see config/storage.yml for options).
   config.active_storage.service = :local
 
-  # Don't care if the mailer can't send.
-  config.action_mailer.raise_delivery_errors = true
-
-  # Use SMTP for email delivery in development
-  config.action_mailer.delivery_method = :smtp
-  config.action_mailer.perform_deliveries = true
-  
-  # Mailgun SMTP settings (EU servers with verified domain)
-  config.action_mailer.smtp_settings = {
-    user_name: "info@mail.aumora.tech",
-    password: ENV['MAILGUN_PW'],
-    address: "smtp.eu.mailgun.org",
-    port: 587,
-    authentication: :plain,
-    enable_starttls_auto: true
-  }
+  config.action_mailer.perform_deliveries = false
 
   # Make template changes take effect immediately.
   config.action_mailer.perform_caching = false

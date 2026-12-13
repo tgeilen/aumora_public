@@ -14,7 +14,40 @@ class Etf < ApplicationRecord
   def formatted_metadata
     metadata || {}
   end
+
+  # True when the stored price was written within the last 30 minutes.
+  def live_price_fresh?
+    price_usd_at.present? && price_usd_at >= 30.minutes.ago
+  end
   
+  # Collapse parsed rows that share an asset identifier (normalized ticker, or
+  # the name when there is no usable ticker) into one row with summed weight.
+  # The first row's details win (rows arrive largest-weight first), except that
+  # any equity row makes the asset equity, matching Asset's "equity wins" rule.
+  def self.aggregate_holdings_by_identifier(holdings_data)
+    holdings_data.each_with_object({}) do |row, groups|
+      identifier = Asset.normalize_identifier(row[:ticker].presence || row[:identifier]).presence ||
+                   Asset.normalize_identifier(row[:name].to_s.parameterize).presence
+      next unless identifier
+
+      # Two stocks can share a ticker in one fund (ENR = Siemens Energy on Xetra
+      # and Energizer on NYSE in an all-world ETF): equity rows are only summed
+      # when their ISINs agree. Bond rows of one issuer still sum (many ISINs).
+      key = row[:asset_class] == 'equity' && row[:isin].present? ? "#{identifier}|#{row[:isin]}" : identifier
+
+      if (group = groups[key])
+        group[:weight] += row[:weight].to_f
+        group[:asset_class] = 'equity' if row[:asset_class] == 'equity'
+      else
+        groups[key] = row.merge(identifier: identifier, weight: row[:weight].to_f)
+      end
+    end.values
+  end
+
+  def hedged_share_class?
+    name.to_s.match?(/hedged/i)
+  end
+
   def update_holdings_from_data(holdings_data, as_of_date)
     # Use transaction to ensure atomicity
     transaction do
@@ -22,9 +55,6 @@ class Etf < ApplicationRecord
       holdings.where(as_of_date: as_of_date).delete_all
       
       # Process holdings data
-      new_holdings = []
-      seen_identifiers = {}
-      
       # Debug: Log sample of holding data to check for price and currency
       Rails.logger.info("Saving holdings for ETF #{ticker} with as_of_date: #{as_of_date}")
       if holdings_data.any?
@@ -40,51 +70,51 @@ class Etf < ApplicationRecord
         Rails.logger.info("Holdings with price data: #{with_price}/#{holdings_data.size}")
       end
       
-      holdings_data.each do |holding_data|
-        # Generate a base identifier
-        base_identifier = holding_data[:ticker].presence || holding_data[:identifier]
-        
-        # If this identifier has been seen before, append a counter
-        # This handles duplicate identifiers within a single ETF
-        if seen_identifiers[base_identifier]
-          seen_identifiers[base_identifier] += 1
-          final_identifier = "#{base_identifier}_#{seen_identifiers[base_identifier]}"
-        else
-          seen_identifiers[base_identifier] = 1
-          final_identifier = base_identifier
-        end
-        
-        # Debug: Log price info for this specific holding
-        Rails.logger.debug("For holding #{base_identifier}: price=#{holding_data[:price].inspect}, currency=#{holding_data[:currency].inspect}")
-        
-        # Find or create the asset first
+      # One holding per asset. Funds list one row per instrument, so an issuer
+      # with several bonds (or a stock + bonds) appears many times under the
+      # same ticker. Rows that resolve to the same asset are summed: the asset
+      # carries the issuer's full exposure. (Previously repeats were renamed
+      # "STLA_2", fuzzy-matched back to "STLA", and then silently dropped by the
+      # holding uniqueness check, losing ~45% of a typical bond fund's weight.)
+      holdings_by_asset = {}
+
+      self.class.aggregate_holdings_by_identifier(holdings_data).each do |holding_data|
         asset_details = {
-          asset_identifier: final_identifier,
+          asset_identifier: holding_data[:identifier],
           asset_name: holding_data[:name],
           asset_type: holding_data[:asset_class],
           industry: holding_data[:sector],
           country: holding_data[:country],
-          price: holding_data[:price],
+          isin: holding_data[:isin],
+          # Currency-hedged share classes report constituent prices in the
+          # fund's currency while labelling them with the market currency
+          # (MSCI World EUR Hedged: GOOGL "271.34 USD" = the EUR price). Their
+          # prices would overwrite the real ones, so they supply none.
+          price: hedged_share_class? ? nil : holding_data[:price],
           currency: holding_data[:currency]
         }
-        
+
         asset = Asset.find_or_create_by_normalized_identifier(asset_details)
-        
-        # Create the holding with a link to the asset
+
+        # Distinct identifiers can still resolve to one asset (Asset's base-id
+        # matching), so merge again on the resolved asset.
+        if (existing = holdings_by_asset[asset.id])
+          existing.weight = existing.weight.to_f + holding_data[:weight].to_f
+          next
+        end
+
         new_holding = holdings.new(
           asset: asset,
           weight: holding_data[:weight],
           as_of_date: as_of_date
         )
-        
-        # Add metadata if present
-        if holding_data[:metadata].present?
-          new_holding.metadata = holding_data[:metadata]
-        end
-        
-        new_holdings << new_holding
+        new_holding.metadata = holding_data[:metadata] if holding_data[:metadata].present?
+
+        holdings_by_asset[asset.id] = new_holding
       end
-      
+
+      new_holdings = holdings_by_asset.values
+
       # Bulk insert all new holdings
       if new_holdings.any?
         import_result = EtfHolding.import new_holdings, validate: true, on_duplicate_key_ignore: true
@@ -109,11 +139,11 @@ class Etf < ApplicationRecord
     Rails.logger.error("Bulk import error: #{e.message}")
     
     # Fall back to individual inserts if bulk import is not available
-    holdings_data.each do |holding_data|
+    self.class.aggregate_holdings_by_identifier(holdings_data).each do |holding_data|
       begin
         # Find or create the asset
         asset_details = {
-          asset_identifier: holding_data[:ticker].presence || holding_data[:identifier],
+          asset_identifier: holding_data[:identifier],
           asset_name: holding_data[:name],
           asset_type: holding_data[:asset_class],
           industry: holding_data[:sector],

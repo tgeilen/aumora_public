@@ -1,220 +1,194 @@
 class Asset < ApplicationRecord
+  SYNC_PRICE_MAX_AGE = 1.day
+
   has_many :etf_holdings, dependent: :nullify
   has_many :etfs, through: :etf_holdings
   has_many :portfolio_asset_entries, dependent: :destroy
   has_many :portfolios, through: :portfolio_asset_entries
-  
+
   validates :identifier, presence: true, uniqueness: true
   validates :name, presence: true
-  
-  scope :by_type, ->(type) { where(asset_type: type) }
-  scope :by_country, ->(country) { where(country: country) }
+
+  scope :by_type,     ->(type)     { where(asset_type: type) }
+  scope :by_country,  ->(country)  { where(country: country) }
   scope :by_industry, ->(industry) { where(industry: industry) }
-  
-  # Find or create an asset based on standard details with concurrency protection
+
+  # Find or create an asset and keep its USD price up-to-date.
+  # price_usd is the single canonical price field; conversion from a foreign
+  # currency happens here at write time so readers never have to think about it.
   def self.find_or_create_by_normalized_identifier(details)
-    # Normalize the identifier - could be a ticker or ISIN
-    identifier = normalize_identifier(details[:asset_identifier])
-    Rails.logger.info("Normalized identifier: #{identifier}")
-    Rails.logger.info("Details: #{details.inspect}")
-    
-    # Log price information specifically 
-    Rails.logger.info("Price information for #{identifier}: price=#{details[:price].inspect}, currency=#{details[:currency].inspect}")
-    
-    # Extract a base identifier for fuzzy matching
-    base_identifier = extract_base_identifier(identifier)
-    
-    # Try to find by exact identifier first (outside transaction for performance)
-    asset = find_by(identifier: identifier)
-    
-    if asset.present?
-      # Update the price information if provided
-      if details[:price].present?
-        Rails.logger.info("Updating existing asset #{identifier} with price: #{details[:price]} #{details[:currency]}")
-        asset.price = details[:price]
-        asset.price_currency = details[:currency]
-        asset.price_as_of_date = Time.current
-        asset.update_normalized_price
-        asset.save
-      else
-        Rails.logger.info("No price information provided for existing asset #{identifier}")
-      end
+    identifier    = normalize_identifier(details[:asset_identifier])
+    base_id       = extract_base_identifier(identifier)
+    price_usd     = resolve_price_usd(details[:price], details[:currency])
+    incoming_type = details[:asset_type]
+
+    asset = match_security(identifier, base_id, details)
+
+    if asset
+      refresh_existing_asset(asset, price_usd, incoming_type, details)
       return asset
     end
-    
-    # Try to find by similar identifiers (outside transaction for performance)
-    asset = where("identifier LIKE ?", "%#{base_identifier}%").first
-    
-    if asset.present?
-      # Update the price information if provided
-      if details[:price].present?
-        Rails.logger.info("Updating similar asset #{asset.identifier} with price: #{details[:price]} #{details[:currency]}")
-        asset.price = details[:price]
-        asset.price_currency = details[:currency]
-        asset.price_as_of_date = Time.current
-        asset.update_normalized_price
-        asset.save
-      else
-        Rails.logger.info("No price information provided for similar asset #{asset.identifier}")
-      end
-      return asset
-    end
-    
-    # If not found, use a transaction with advisory lock to prevent duplicates
+
     transaction do
-      # Use PostgreSQL advisory lock based on a hash of the base identifier
-      # This ensures that only one process can create an asset with this base identifier at a time
-      lock_id = Zlib.crc32(base_identifier) % 2147483647 # Generate a 32-bit integer for the lock
+      lock_id = Zlib.crc32(base_id) % 2_147_483_647
       connection.execute("SELECT pg_advisory_xact_lock(#{lock_id})")
-      
-      # Check again inside the transaction in case another process created it
-      # while we were waiting for the lock
-      asset = find_by(identifier: identifier)
-      
-      if asset.present?
-        # Update the price information if provided
-        if details[:price].present?
-          Rails.logger.info("Updating existing asset #{identifier} (inside transaction) with price: #{details[:price]} #{details[:currency]}")
-          asset.price = details[:price]
-          asset.price_currency = details[:currency]
-          asset.price_as_of_date = Time.current
-          asset.update_normalized_price
-          asset.save
-        else
-          Rails.logger.info("No price information provided for existing asset #{identifier} (inside transaction)")
-        end
+
+      asset = match_security(identifier, base_id, details)
+
+      if asset
+        refresh_existing_asset(asset, price_usd, incoming_type, details)
         return asset
       end
-      
-      # Check for similar identifiers again
-      asset = where("identifier LIKE ?", "%#{base_identifier}%").first
-      
-      if asset.present?
-        # Update the price information if provided
-        if details[:price].present?
-          Rails.logger.info("Updating similar asset #{asset.identifier} (inside transaction) with price: #{details[:price]} #{details[:currency]}")
-          asset.price = details[:price]
-          asset.price_currency = details[:currency]
-          asset.price_as_of_date = Time.current
-          asset.update_normalized_price
-          asset.save
-        else
-          Rails.logger.info("No price information provided for similar asset #{asset.identifier} (inside transaction)")
-        end
-        return asset
+
+      # The ticker is taken by a different security: give this one its own row,
+      # suffixed with its home exchange (ENR -> ENR_DE, priced as ENR.DE).
+      if find_existing(identifier, base_id)
+        identifier, yahoo = disambiguated_identifier(identifier, details[:isin])
+        return find_by(identifier: identifier) if exists?(identifier: identifier)
       end
-      
-      # If still not found, create a new asset
-      Rails.logger.info("Creating new asset #{identifier} with price: #{details[:price].inspect} #{details[:currency].inspect}")
-      new_asset = create!(
-        identifier: identifier,
-        name: details[:asset_name],
-        asset_type: details[:asset_type],
-        industry: details[:industry],
-        country: details[:country],
-        price: details[:price],
-        price_currency: details[:currency],
-        price_as_of_date: details[:price].present? ? Time.current : nil
+
+      create!(
+        identifier:  identifier,
+        name:        details[:asset_name],
+        asset_type:  incoming_type,
+        industry:    details[:industry],
+        country:     details[:country],
+        isin:        equity_isin(details),
+        yahoo_ticker: yahoo,
+        price_usd:   price_usd,
+        price_usd_at: price_usd.present? ? Time.current : nil
       )
-      
-      # Set the normalized price for the new asset
-      if details[:price].present?
-        Rails.logger.info("Normalizing price for new asset #{identifier}")
-        new_asset.update_normalized_price
-        new_asset.save
-      else
-        Rails.logger.info("No price to normalize for new asset #{identifier}")
-      end
-      
-      new_asset
     end
   end
-  
-  # Update the normalized USD price based on the current price and currency
-  def update_normalized_price
-    return unless price.present? && price_currency.present?
-    
-    if price_currency.upcase == 'USD'
-      # If already in USD, just copy the value
-      self.price_usd = price
-      self.price_usd_as_of_date = price_as_of_date
-    elsif is_bond_asset?
-      # For bonds, we handle differently - bonds are typically quoted as a percentage
-      # of face value (par), which is currency-independent
-      # We simply keep the percentage value rather than converting
-      self.price_usd = price
-      self.price_usd_as_of_date = price_as_of_date
-      Rails.logger.info("Bond asset #{identifier} - using price as is (#{price})")
-    else
-      # Convert to USD using exchange rate
-      converted_price = ExchangeRate.convert_to_usd(price, price_currency)
-      
-      if converted_price.present?
-        self.price_usd = converted_price
-        self.price_usd_as_of_date = Time.current
-        Rails.logger.info("Converted price for #{identifier}: #{price} #{price_currency} → #{price_usd} USD")
-      else
-        Rails.logger.warn("Could not convert price for #{identifier}: missing exchange rate for #{price_currency}")
-      end
+
+  # ISIN prefix -> Yahoo exchange suffix for the disambiguated identifier.
+  # Identifiers use the suffix code (ENR_DE, SU_PA) so the analytical
+  # resolver's "<base>_<suffix>" pattern maps them to a real Yahoo symbol.
+  ISIN_EXCHANGE = {
+    "US" => "", "DE" => "DE", "FR" => "PA", "NL" => "AS", "CH" => "SW", "GB" => "L", "IT" => "MI",
+    "ES" => "MC", "SE" => "ST", "DK" => "CO", "NO" => "OL", "FI" => "HE", "BE" => "BR", "AT" => "VI",
+    "PT" => "LS", "JP" => "T", "HK" => "HK", "AU" => "AX", "CA" => "TO"
+  }.freeze
+
+  # Provider country labels (German + English) -> one key, for "same security?" checks.
+  COUNTRY_ALIASES = {
+    "vereinigte staaten" => "us", "vereinigte staaten von amerika" => "us", "united states" => "us",
+    "usa" => "us", "us" => "us", "deutschland" => "de", "germany" => "de", "frankreich" => "fr",
+    "france" => "fr", "vereinigtes königreich" => "gb", "united kingdom" => "gb", "großbritannien" => "gb",
+    "niederlande" => "nl", "netherlands" => "nl", "schweiz" => "ch", "switzerland" => "ch",
+    "italien" => "it", "italy" => "it", "spanien" => "es", "spain" => "es", "japan" => "jp",
+    "kanada" => "ca", "canada" => "ca", "schweden" => "se", "sweden" => "se", "dänemark" => "dk",
+    "denmark" => "dk", "belgien" => "be", "belgium" => "be", "österreich" => "at", "austria" => "at",
+    "irland" => "ie", "ireland" => "ie", "finnland" => "fi", "finland" => "fi", "norwegen" => "no",
+    "norway" => "no", "portugal" => "pt", "australien" => "au", "australia" => "au",
+    "hongkong" => "hk", "hong kong" => "hk", "china" => "cn", "taiwan" => "tw", "indien" => "in",
+    "india" => "in", "südkorea" => "kr", "korea" => "kr", "south korea" => "kr", "brasilien" => "br",
+    "brazil" => "br", "israel" => "il", "singapur" => "sg", "singapore" => "sg", "mexiko" => "mx",
+    "mexico" => "mx", "südafrika" => "za", "south africa" => "za", "luxemburg" => "lu", "luxembourg" => "lu"
+  }.freeze
+
+  # The existing row for this ticker, unless it is demonstrably a different
+  # security (different equity ISIN, or a different country before ISINs were
+  # stored). Bonds keep issuer-level matching: one issuer, many ISINs.
+  def self.match_security(identifier, base_id, details)
+    isin = equity_isin(details)
+    if isin
+      by_isin = find_by(isin: isin)
+      return by_isin if by_isin
     end
+
+    candidate = find_existing(identifier, base_id)
+    return candidate if candidate.nil? || isin.nil?
+    return nil if candidate.isin.present? && candidate.isin != isin
+    return nil if candidate.isin.blank? && different_country?(candidate.country, details[:country])
+
+    candidate
   end
-  
-  # Check if this is a bond asset
-  def is_bond_asset?
-    asset_type&.downcase == 'bond'
+  private_class_method :match_security
+
+  def self.equity_isin(details)
+    details[:asset_type] == "equity" ? details[:isin].presence : nil
   end
-  
-  # Current USD price for the asset - handles different asset types
-  def current_usd_price
-    if price_usd.present?
-      price_usd
-    elsif price.present? && price_currency.present?
-      if price_currency.upcase == 'USD'
-        price
-      else
-        # Try to convert if we don't have a stored USD price
-        ExchangeRate.convert_to_usd(price, price_currency)
-      end
-    else
-      nil
+  private_class_method :equity_isin
+
+  # Only labels we recognise count: an unmapped spelling must not split one
+  # company into two assets.
+  def self.different_country?(a, b)
+    ka = COUNTRY_ALIASES[a.to_s.strip.downcase]
+    kb = COUNTRY_ALIASES[b.to_s.strip.downcase]
+    ka.present? && kb.present? && ka != kb
+  end
+  private_class_method :different_country?
+
+  def self.disambiguated_identifier(identifier, isin)
+    prefix = isin.to_s[0, 2]
+    suffix = ISIN_EXCHANGE.fetch(prefix, prefix.presence || "X")
+    base = identifier.to_s.split("_").first
+    yahoo = if suffix == "" then base
+    elsif ISIN_EXCHANGE.key?(prefix) then "#{base}.#{suffix}"
     end
+    [ "#{base}_#{suffix.presence || 'US'}", yahoo ]
   end
-  
-  # Standardize an asset identifier to reduce duplication
+  private_class_method :disambiguated_identifier
+
+  # Exact match only, then the un-suffixed base ("FOO_2" -> "FOO"). This used
+  # to be `identifier LIKE '%base%'`, which linked any new ticker to the first
+  # existing identifier containing it: Simon Property (SPG) became Spain's
+  # government bonds (SPGB), and so on.
+  def self.find_existing(identifier, base_id)
+    find_by(identifier: identifier) ||
+      (base_id.present? && base_id != identifier ? find_by(identifier: base_id) : nil)
+  end
+  private_class_method :find_existing
+
+  # Refresh price on an existing asset and correct a stale classification.
+  # "Equity wins" conflicts: an issuer's stock and its bonds share one identifier
+  # row in this model, and the stock is what users hold — so an equity-classed
+  # holding must never leave the row labelled 'bond'. A blank type is filled from
+  # whatever class arrives. (Asset misclassification fix.)
+  def self.refresh_existing_asset(asset, price_usd, incoming_type, details = {})
+    updates = {}
+    # First ISIN-carrying sync of a matching equity claims the row.
+    isin = equity_isin(details)
+    updates[:isin] = isin if isin && asset.isin.blank?
+    # A holdings file's price is last night's close at best; it only fills in
+    # for instruments no live quote has touched in the last day.
+    if price_usd.present? && (asset.price_usd.nil? || asset.price_usd_at.nil? || asset.price_usd_at < SYNC_PRICE_MAX_AGE.ago)
+      updates[:price_usd]    = price_usd
+      updates[:price_usd_at] = Time.current
+    end
+    if incoming_type == 'equity' && asset.asset_type != 'equity'
+      updates[:asset_type] = 'equity'
+    elsif asset.asset_type.blank? && incoming_type.present?
+      updates[:asset_type] = incoming_type
+    end
+    asset.update_columns(updates) if updates.any?
+  end
+
+  # True when the stored price was written within the last 30 minutes
+  # (i.e. it came from a live Yahoo Finance refresh, not a daily import).
+  def live_price_fresh?
+    price_usd_at.present? && price_usd_at >= 30.minutes.ago
+  end
+
   def self.normalize_identifier(identifier)
     return nil unless identifier.present?
-    
-    # Remove whitespace and convert to uppercase
+
     id = identifier.to_s.strip.upcase
-    
-    # Remove common prefixes/exchange codes
     id = id.gsub(/^(NYSE:|NASDAQ:|NYSEARCA:|BATS:|TSE:|LSE:)/, '')
-    
-    # Normalize separators to standard form (e.g., "AAPL.US" to "AAPL_US")
     id = id.gsub(/[.:,\/\\]/, '_')
-    
-    # Handle ISINs (12-character alphanumeric identifiers) specially
-    if id =~ /^[A-Z0-9]{12}$/
-      # Leave ISINs unchanged
-      return id
-    end
-    
-    # Clean up remaining invalid characters
+    return id if id =~ /^[A-Z0-9]{12}$/
+
     id.gsub(/[^A-Z0-9_]/, '')
   end
-  
-  # Extract the base part of an identifier (without exchange suffix)
+
   def self.extract_base_identifier(identifier)
     return nil unless identifier.present?
-    
-    # Extract the part before any separator
+
     base = identifier.split(/[_.:,\/\\]/).first
-    
-    # Ensure we have at least 2 characters
     base.present? && base.length >= 2 ? base : identifier
   end
-  
-  # Find assets present in multiple ETFs
+
   def self.find_overlapping_assets(min_etfs = 2)
     joins(:etf_holdings)
       .select('assets.*, COUNT(DISTINCT etf_holdings.etf_id) as etf_count')
@@ -222,60 +196,40 @@ class Asset < ApplicationRecord
       .having('COUNT(DISTINCT etf_holdings.etf_id) >= ?', min_etfs)
       .order('etf_count DESC')
   end
-  
-  # Get all ETFs that hold this asset with their weights
+
   def etf_weights(as_of_date = nil)
     query = etf_holdings.includes(:etf)
     query = query.where(as_of_date: as_of_date) if as_of_date
-    
-    # If no date specified, get the most recent holding for each ETF
+
     unless as_of_date
       latest_holdings = {}
-      
       etf_holdings.order(as_of_date: :desc).each do |holding|
-        etf_id = holding.etf_id
-        latest_holdings[etf_id] ||= holding
+        latest_holdings[holding.etf_id] ||= holding
       end
-      
       return latest_holdings.values.map do |holding|
-        {
-          etf_id: holding.etf_id,
-          ticker: holding.etf.ticker,
-          name: holding.etf.name,
-          weight: holding.weight,
-          as_of_date: holding.as_of_date
-        }
+        { etf_id: holding.etf_id, ticker: holding.etf.ticker,
+          name: holding.etf.name, weight: holding.weight,
+          as_of_date: holding.as_of_date }
       end
     end
-    
-    # Return weights for the specified date
+
     query.map do |holding|
-      {
-        etf_id: holding.etf_id,
-        ticker: holding.etf.ticker,
-        name: holding.etf.name,
-        weight: holding.weight,
-        as_of_date: holding.as_of_date
-      }
+      { etf_id: holding.etf_id, ticker: holding.etf.ticker,
+        name: holding.etf.name, weight: holding.weight,
+        as_of_date: holding.as_of_date }
     end
   end
-  
-  # Update normalized prices for all assets that have a non-USD price
-  def self.update_all_normalized_prices
-    count = 0
-    
-    where.not(price: nil)
-         .where.not(price_currency: nil)
-         .where("price_usd IS NULL OR price_usd_as_of_date < price_as_of_date")
-         .find_each do |asset|
-      asset.update_normalized_price
-      if asset.changed?
-        asset.save
-        count += 1
-      end
+
+  private
+
+  def self.resolve_price_usd(price, currency)
+    return nil if price.blank?
+    return price.to_f if currency.blank? || currency.upcase == 'USD'
+
+    converted = ExchangeRate.convert_to_usd(price.to_f, currency)
+    if converted.nil?
+      Rails.logger.warn("Asset: no exchange rate for #{currency}, price not stored")
     end
-    
-    Rails.logger.info("Updated normalized USD prices for #{count} assets")
-    count
+    converted
   end
-end 
+end

@@ -4,6 +4,10 @@ module Api
       include ExchangeRateUpdater
       
       skip_before_action :authenticate_user!
+      # Re-downloads every fund's holdings, so it is for operators only: the
+      # caller must send ETF_SYNC_TOKEN as X-Sync-Token. With no token
+      # configured the endpoint is off (the weekly cron job does the syncing).
+      before_action :require_sync_token
       before_action :ensure_exchange_rates_updated, only: [:sync]
       
       def sync
@@ -34,6 +38,16 @@ module Api
           Rails.logger.error(e.backtrace.join("\n"))
           render json: { error: "ETF sync failed: #{e.message}" }, status: :internal_server_error
         end
+      end
+
+      private
+
+      def require_sync_token
+        expected = ENV['ETF_SYNC_TOKEN'].to_s
+        given = request.headers['X-Sync-Token'].to_s
+        return if expected.present? && ActiveSupport::SecurityUtils.secure_compare(given, expected)
+
+        render json: { error: 'Forbidden' }, status: :forbidden
       end
     end
   end

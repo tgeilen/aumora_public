@@ -5,7 +5,24 @@ require 'csv'
 module EtfData
   module Fetchers
     class IsharesFetcher < BaseFetcher
-      JUSTETF_BASE_URL = "https://www.justetf.com/en/etf-profile.html"
+      JUSTETF_BASE_URL = "https://www.justetf.com/en/etf-profile.html".freeze
+      HOLDINGS_API_URL = "https://www.ishares.com/varnish-api/uk-retail01-product-data/product-data/api/v2/get-product-data".freeze
+      HOLDINGS_API_PARAMS = {
+        appSubType: 'ISHARES', appType: 'PRODUCT_PAGE', component: 'holdings.all',
+        locale: 'de_DE', targetSite: 'de-ishares-v2', userType: 'individual', excludeContent: 'true'
+      }.freeze
+      USER_AGENT = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36'.freeze
+      # Datapoints that are not per-holding columns.
+      COLUMN_KEYS_SKIPPED = %w[asOfDate dateList].freeze
+      # Fallback headers (the old German export) if the API ever omits a label.
+      LEGACY_HEADERS = {
+        'ticker' => 'Emittententicker', 'issueName' => 'Name', 'sectorName' => 'Sektor',
+        'assetClass' => 'Anlageklasse', 'marketValue' => 'Marktwert', 'holdingPercent' => 'Gewichtung (%)',
+        'notionalValue' => 'Nominalwert', 'unitsHeld' => 'Nominale', 'parValue' => 'Par Value',
+        'unitPrice' => 'Kurs', 'countryOfRisk' => 'Standort', 'exchange' => 'Börse',
+        'duration' => 'Duration', 'maturityDate' => 'Fälligkeit', 'couponRate' => 'Kupon',
+        'marketCurrencyCode' => 'Marktwährung', 'issueDate' => 'Daten per:', 'isin' => 'ISIN'
+      }.freeze
       
       def initialize(provider)
         super
@@ -26,228 +43,171 @@ module EtfData
       end
       
       def find_etf_url(etf)
-        # Reset rate limited flag
         @rate_limited = false
-        
-        # Skip if URL already exists
+
         return etf.specific_url if etf.specific_url.present?
-        
+
         isin = etf.formatted_metadata["isin"]
         unless isin.present?
-          logger.error("Cannot find URL for ETF #{etf.ticker} (ID: #{etf.id}): No ISIN available in metadata")
+          logger.error("Cannot find URL for ETF #{etf.ticker} (ID: #{etf.id}): No ISIN in metadata")
           return nil
         end
-        
+
         justetf_url = "#{JUSTETF_BASE_URL}?isin=#{isin}"
-        logger.info("Attempting to find product URL for ETF #{etf.ticker} (ID: #{etf.id}) from JustETF: #{justetf_url}")
-        
-        # Use rate limiter for JustETF requests
+        logger.info("Looking up iShares URL for ETF #{etf.ticker} (ISIN: #{isin}) via JustETF")
+
         success, result = EtfData::RateLimiter.with_rate_limiting('justetf') do
-          HTTParty.get(justetf_url)
+          HTTParty.get(justetf_url, headers: {
+            'User-Agent' => 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
+            'Accept-Language' => 'en-US,en;q=0.9',
+          }, timeout: 20)
         end
-        
+
         unless success
-          if result.is_a?(String)
-            logger.error("JustETF request rate limited for ETF #{etf.ticker} (ISIN: #{isin}): #{result}")
-            @rate_limited = true
-          else
-            logger.error("JustETF request failed for ETF #{etf.ticker} (ISIN: #{isin}): #{result.class.name} - #{result.message}")
-            @rate_limited = result.respond_to?(:response) && result.response && result.response.code.to_i == 429
-          end
+          logger.error("JustETF request failed for ETF #{etf.ticker}: #{result}")
+          @rate_limited = result.is_a?(String) || (result.respond_to?(:response) && result.response&.code.to_i == 429)
           return nil
         end
-        
+
         response = result
-        
-        if response.success?
-          logger.debug("JustETF response for #{etf.ticker}: HTTP #{response.code}")
-          page = Nokogiri::HTML(response.body)
-          
-          # Use the correct selector to find the provider button
-          product_url_element = page.css('#provider-button').first
-          
-          if product_url_element
-            product_url = product_url_element['href']
-            etf.update(specific_url: product_url)
-            logger.info("Found product URL for ETF #{etf.ticker}: #{product_url}")
-            return product_url
-          else
-            logger.error("Could not find provider button element on JustETF page for ETF #{etf.ticker} (ISIN: #{isin}). CSS selector '#provider-button' returned no matches.")
-            # Log a sample of the HTML for debugging
-            html_sample = response.body.slice(0, 500) + "..."
-            logger.debug("JustETF HTML sample: #{html_sample}")
+
+        unless response.success?
+          logger.error("JustETF HTTP #{response.code} for ETF #{etf.ticker} (ISIN: #{isin})")
+          @rate_limited = response.code.to_i == 429
+          return nil
+        end
+
+        page = Nokogiri::HTML(response.body)
+        product_url_element = page.css('#provider-button').first
+
+        unless product_url_element
+          logger.error("No #provider-button found on JustETF page for ETF #{etf.ticker} (ISIN: #{isin})")
+          return nil
+        end
+
+        product_url = product_url_element['href']
+        etf.update_column(:specific_url, product_url)
+        logger.info("Found iShares product URL for ETF #{etf.ticker}: #{product_url}")
+        product_url
+      end
+      
+      # iShares product pages are rendered client-side since ~Sep 2026, so the old
+      # HTML scrape (download link + header price) finds nothing. Holdings now come
+      # from the JSON API behind the page's holdings table. We render that JSON
+      # back into the legacy German CSV layout so both parsers and
+      # Etf#update_holdings_from_data stay unchanged. Prices come from PriceRefreshJob.
+      def fetch_etf_holdings(etf)
+        @rate_limited = false
+
+        portfolio_id = self.class.portfolio_id_from_url(etf.specific_url)
+        unless portfolio_id
+          logger.error("Cannot fetch holdings for ETF #{etf.ticker} (ID: #{etf.id}): no iShares portfolio id in URL #{etf.specific_url.inspect}")
+          return nil
+        end
+
+        api_url = "#{HOLDINGS_API_URL}?#{HOLDINGS_API_PARAMS.merge(portfolioId: portfolio_id).to_query}"
+        logger.info("Fetching holdings for ETF #{etf.ticker} (portfolio #{portfolio_id}) from holdings API")
+
+        success, result = EtfData::RateLimiter.with_rate_limiting('ishares') do
+          HTTParty.get(api_url, headers: { 'User-Agent' => USER_AGENT, 'Accept' => 'application/json' }, timeout: 30)
+        end
+
+        unless success
+          logger.error("Holdings API request failed for ETF #{etf.ticker}: #{result.is_a?(String) ? result : "#{result.class.name} - #{result.message}"}")
+          @rate_limited = result.is_a?(String) || (result.respond_to?(:response) && result.response&.code.to_i == 429)
+          return nil
+        end
+
+        unless result.success?
+          logger.error("Holdings API HTTP #{result.code} for ETF #{etf.ticker} (ID: #{etf.id}): #{result.body.to_s[0, 200]}")
+          @rate_limited = result.code.to_i == 429
+          return nil
+        end
+
+        csv_content = self.class.holdings_json_to_csv(result.body)
+        unless csv_content
+          logger.error("Holdings API returned no holdings table for ETF #{etf.ticker} (ID: #{etf.id})")
+          return nil
+        end
+
+        csv_path = create_temp_directory.join("#{etf.ticker}_holdings.csv")
+        File.write(csv_path, csv_content)
+        save_csv_for_header_analysis(etf, csv_path)
+
+        parser = determine_parser_for_etf(etf)
+        logger.debug("Using parser #{parser.class.name} for ETF #{etf.ticker}")
+
+        begin
+          holdings_data = parser.parse(csv_path.to_s)
+
+          if holdings_data.empty?
+            logger.error("Parser returned empty holdings data for ETF #{etf.ticker} (ID: #{etf.id})")
+            return nil
           end
-        else
-          logger.error("JustETF request failed for ETF #{etf.ticker} (ISIN: #{isin}): HTTP #{response.code} - #{response.message}")
-          
-          # Check if rate limited
-          if response.code.to_i == 429
-            @rate_limited = true
-          end
-          
-          # More detailed error info if available
-          if response.body.present?
-            error_sample = response.body.slice(0, 200) + "..."
-            logger.error("JustETF error response: #{error_sample}")
+
+          as_of_date = parser.as_of_date || Date.today
+          logger.info("Successfully parsed #{holdings_data.size} holdings for ETF #{etf.ticker} (as of #{as_of_date})")
+          etf.update_holdings_from_data(holdings_data, as_of_date)
+          holdings_data
+        rescue => e
+          logger.error("Error parsing holdings for ETF #{etf.ticker} (ID: #{etf.id}): #{e.class.name} - #{e.message}")
+          logger.error(e.backtrace.join("\n"))
+          nil
+        end
+      end
+
+      # "…/produkte/251801/slug?…" and the "…/produkte//332475/?…" variant
+      # some JustETF provider links carry.
+      def self.portfolio_id_from_url(url)
+        url.to_s[%r{/(?:produkte|products)/+(\d+)}, 1]
+      end
+
+      # Turn the holdings API's columnar JSON into the CSV layout of the old
+      # "Fondspositionen" download: a "Fondsposition per" line, a blank line, a
+      # header row of German labels, then one row per holding. Cells use the API's
+      # German-formatted values, which is exactly what the old export contained;
+      # the weight keeps full precision. Returns nil if there is no holdings table.
+      def self.holdings_json_to_csv(json)
+        data = JSON.parse(json)
+        points = data.dig('componentsByNameMap', 'holdings', 'containersByNameMap', 'all', 'dataPointsByNameMap')
+        return nil unless points.is_a?(Hash)
+
+        columns = points.select { |key, point| COLUMN_KEYS_SKIPPED.exclude?(key) && point['value'].is_a?(Array) }
+        return nil if columns.empty?
+
+        row_count = columns.values.map { |point| point['value'].size }.max
+        return nil if row_count.to_i.zero?
+
+        # Raw value is YYYYMMDD; emit ISO so BaseParser#parse_date reads it without
+        # tripping over German month names ("Okt", "März").
+        raw_as_of = points.dig('asOfDate', 'value').to_s
+        as_of = raw_as_of.match?(/\A\d{8}\z/) ? Date.strptime(raw_as_of, '%Y%m%d').iso8601 : nil
+        headers = columns.map { |key, point| point['label'].presence || LEGACY_HEADERS.fetch(key, key) }
+
+        # The parsers' as-of regex requires the date in quotes, so this line is
+        # written by hand (CSV.generate would leave it unquoted).
+        preamble = as_of ? %(Fondsposition per,"#{as_of}"\n \n) : " \n"
+        preamble + CSV.generate do |csv|
+          csv << headers
+          row_count.times do |i|
+            csv << columns.map { |key, point| holdings_cell(key, point, i) }
           end
         end
-        
-        logger.error("Failed to find product URL for ETF #{etf.ticker} (ID: #{etf.id}) with ISIN #{isin}")
+      rescue JSON::ParserError
         nil
       end
-      
-      def fetch_etf_holdings(etf)
-        # Reset rate limited flag
-        @rate_limited = false
-        
-        unless etf.specific_url.present?
-          logger.error("Cannot fetch holdings for ETF #{etf.ticker} (ID: #{etf.id}): No specific URL available")
-          return nil
+
+      def self.holdings_cell(key, point, index)
+        if key == 'holdingPercent'
+          raw = point['value'][index]
+          return raw.to_s.tr('.', ',') if raw.is_a?(Numeric)
         end
-        
-        logger.info("Fetching holdings for ETF #{etf.ticker} from URL: #{etf.specific_url}")
-        
-        # Navigate to product page
-        success, result = EtfData::RateLimiter.with_rate_limiting('ishares') do
-          HTTParty.get(etf.specific_url)
-        end
-        
-        unless success
-          if result.is_a?(String)
-            logger.error("Provider request rate limited for ETF #{etf.ticker}: #{result}")
-            @rate_limited = true
-          else
-            logger.error("Provider request failed for ETF #{etf.ticker}: #{result.class.name} - #{result.message}")
-            @rate_limited = result.respond_to?(:response) && result.response && result.response.code.to_i == 429
-          end
-          return nil
-        end
-        
-        response = result
-        
-        unless response.success?
-          logger.error("Failed to access product page for ETF #{etf.ticker} (ID: #{etf.id}): HTTP #{response.code} - #{response.message}")
-          
-          # Check if rate limited
-          if response.code.to_i == 429
-            @rate_limited = true
-          end
-          
-          if response.body.present?
-            error_sample = response.body.slice(0, 200) + "..."
-            logger.error("Product page error: #{error_sample}")
-          end
-          return nil
-        end
-        
-        page = Nokogiri::HTML(response.body)
-        
-        # Extract ETF price from header-nav-data span
-        price_element = page.css('span.header-nav-data').first
-        if price_element
-          price_text = price_element.text.strip
-          # Extract currency and price - expecting format like "USD 5,62"
-          currency, price_str = price_text.split(' ', 2)
-          
-          if currency.present? && price_str.present?
-            # Handle comma as decimal separator in European format
-            price_str = price_str.gsub(',', '.')
-            current_price = price_str.to_f
-            
-            logger.info("Extracted current price for ETF #{etf.ticker}: #{currency} #{current_price}")
-            
-            # Save the price information to the ETF record
-            etf.update(
-              current_price: current_price,
-              currency: currency
-            )
-          else
-            logger.warn("Could not parse price information from text: '#{price_text}' for ETF #{etf.ticker}")
-          end
-        else
-          logger.warn("Could not find price element (span.header-nav-data) for ETF #{etf.ticker}")
-        end
-        
-        # Use the correct selector to find the CSV download link
-        csv_link_element = page.css('.holdings.fund-component-data-export a.icon-xls-export').first
-        
-        if csv_link_element
-          csv_url = csv_link_element['href']
-          logger.info("Found holdings CSV/XLS download link for ETF #{etf.ticker}: #{csv_url}")
-          
-          # Handle relative URLs by prepending the base URL if needed
-          unless csv_url.start_with?('http')
-            uri = URI.parse(etf.specific_url)
-            base_url = "#{uri.scheme}://#{uri.host}"
-            csv_url = "#{base_url}#{csv_url}"
-            logger.debug("Expanded relative URL to absolute URL: #{csv_url}")
-          end
-          
-          temp_dir = create_temp_directory
-          csv_path = temp_dir.join("#{etf.ticker}_holdings.csv")
-          
-          # Use rate limiter for CSV download
-          download_success, download_result = EtfData::RateLimiter.with_rate_limiting('ishares') do
-            download_file(csv_url, csv_path)
-          end
-          
-          unless download_success
-            if download_result.is_a?(String)
-              logger.error("CSV download rate limited for ETF #{etf.ticker}: #{download_result}")
-              @rate_limited = true
-            else
-              logger.error("CSV download failed for ETF #{etf.ticker}: #{download_result.class.name} - #{download_result.message}")
-              @rate_limited = download_result.respond_to?(:response) && download_result.response && download_result.response.code.to_i == 429
-            end
-            return nil
-          end
-          
-          download_result = download_result # True or false from download_file
-          
-          if download_result
-            logger.info("Successfully downloaded holdings file for ETF #{etf.ticker} to #{csv_path}")
-            
-            # Save a copy of the CSV file for header analysis
-            save_csv_for_header_analysis(etf, csv_path)
-            
-            # Parse the CSV file using the appropriate parser
-            parser = determine_parser_for_etf(etf)
-            logger.debug("Using parser #{parser.class.name} for ETF #{etf.ticker}")
-            
-            begin
-              holdings_data = parser.parse(csv_path.to_s)
-              
-              if holdings_data.empty?
-                logger.error("Parser returned empty holdings data for ETF #{etf.ticker} (ID: #{etf.id})")
-                return nil
-              end
-              
-              logger.info("Successfully parsed #{holdings_data.size} holdings for ETF #{etf.ticker}")
-              
-              # Save to database
-              as_of_date = parser.as_of_date || Date.today
-              logger.info("Saving holdings for ETF #{etf.ticker} with as_of_date: #{as_of_date}")
-              
-              etf.update_holdings_from_data(holdings_data, as_of_date)
-              
-              # Return the data
-              return holdings_data
-            rescue => e
-              logger.error("Error parsing holdings file for ETF #{etf.ticker} (ID: #{etf.id}): #{e.class.name} - #{e.message}")
-              logger.error(e.backtrace.join("\n"))
-              return nil
-            end
-          else
-            logger.error("Failed to download holdings file for ETF #{etf.ticker} (ID: #{etf.id})")
-            return nil
-          end
-        else
-          logger.error("Could not find CSV/XLS download link for ETF #{etf.ticker} (ID: #{etf.id})")
-          logger.debug("CSS selector '.holdings.fund-component-data-export a.icon-xls-export' returned no matches")
-          return nil
-        end
+        formatted = point['formattedValue']
+        value = formatted.is_a?(Array) ? formatted[index] : point['value'][index]
+        value.nil? ? '-' : value.to_s
       end
-      
+      private_class_method :holdings_cell
+
       # Process a local ETF holdings file
       def process_holdings_file(ticker, file_path)
         # Find the ETF by ticker
@@ -342,7 +302,9 @@ module EtfData
       
       def determine_parser_for_etf(etf)
         # Try to determine if this is a bond ETF based on name or ticker
-        bond_keywords = ['bond', 'treasury', 'government', 'corporate', 'yield', 'duration', 'gilt', 'anleihe']
+        # NB: keep these specific to fixed income. Broad terms like 'yield' match
+        # dividend/high-yield *equity* ETFs and misroute them to the bond parser.
+        bond_keywords = ['bond', 'treasury', 'government', 'corporate', 'duration', 'gilt', 'anleihe']
         
         is_bond = false
         

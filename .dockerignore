@@ -49,3 +49,13 @@
 # Ignore Docker-related files
 /.dockerignore
 /Dockerfile*
+
+# Ignore Python virtualenv (not needed in container)
+/venv/
+__pycache__/
+*.pyc
+
+# Ignore the Python microservices — each has its own Docker build context
+# (services/<name>/Dockerfile). Excluding them keeps the Rails image lean and its
+# layer cache stable when only Python code changes.
+/services/

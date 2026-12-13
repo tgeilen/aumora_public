@@ -1,0 +1,8 @@
+# Test/CI deps only — deliberately excludes yfinance (lazy-imported) and uvicorn
+# so the suite runs fast and offline.
+fastapi>=0.110
+pydantic>=2.6
+numpy>=1.26
+pytest>=8
+httpx>=0.27
+ruff>=0.4

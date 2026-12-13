@@ -19,6 +19,7 @@ export const useAssetManagement = (portfolioId: number) => {
     shares: 0,
     purchase_price: undefined,
     purchase_date: undefined,
+    purchase_currency: 'EUR',
   });
 
   // Add Asset mutation
@@ -116,7 +117,8 @@ export const useAssetManagement = (portfolioId: number) => {
       asset_id: 0,
       shares: 0,
       purchase_price: undefined,
-      purchase_date: undefined
+      purchase_date: undefined,
+      purchase_currency: 'EUR',
     });
     setSelectedAssetEntry(null);
     setAssetSearchTerm('');

@@ -26,10 +26,10 @@ export const getTopXAndOthers = (data: { name: string; value: number }[], numTop
   ] as Array<{ name: string; value: number; isOthers?: boolean }>;
 };
 
-// Colors for the pie charts - matching the forest green palette
+// Colors for the pie charts — navy primary, zinc scale for supporting slices
 export const CHART_COLORS = [
-  '#2c7c57', '#6ba88f', '#9cc7b5', '#c7e0d3', '#e3efe8', 
-  '#4a7c68', '#216543', '#1c5237', '#3a8c67', '#5a9c77'
+  '#1a2666', '#3b4a8a', '#6b7abf', '#9faad4', '#c8cfe9',
+  '#2a3a8a', '#4a5a9e', '#7a8ab8', '#a8b2d1', '#d0d6ea'
 ];
 
 // Standardized chart configurations for consistent experience

@@ -1,319 +1,134 @@
-# Aumora - ETF Portfolio Management Platform
+# Aumora
 
-Aumora is a full-stack portfolio management application designed for tracking and analyzing Exchange Traded Fund (ETF) investments. The platform enables users to create portfolios, track both ETF and direct asset holdings, and gain comprehensive insights into portfolio diversification through automated analysis of industry, country, and individual security exposure.
+**See what your ETFs actually own.** Aumora opens every fund in a portfolio down to the companies inside, merges them with directly held stocks, and shows real exposure, what drives risk and return, and where the portfolio could go. An AI agent answers questions about it with numbers computed on the actual positions.
+
+Live demo, no sign-up: [aumora.tobigeilen.com](https://aumora.tobigeilen.com)
 
 ## Features
 
-### Portfolio Management
-- Create and manage multiple portfolios per user
-- Track ETF holdings with shares, purchase prices, and dates
-- Track direct asset holdings independently
-- Real-time portfolio value calculations
-- Support for multi-currency assets with automatic USD conversion
+**Look-through exposure**
+- Every ETF opened to its published holdings (700+ iShares funds) and combined with direct stocks, so each company counts once at its real weight
+- Company, sector and country exposure, with the direct vs. via-ETF split per holding
+- "Where your money actually goes": a flow chart from positions to the companies inside
+- Concentration: top-5 weight and effective number of holdings
 
-### ETF Data Synchronization
-- Automated fetching of ETF holdings data from iShares
-- Intelligent CSV/XLS parsing supporting multiple data formats
-- Separate parsers for equity and bond ETFs
-- Rate-limited web scraping to respect provider limits
-- Background job processing with Sidekiq for reliable data updates
-- Historical holdings tracking with date-based snapshots
+**Overlap and risk**
+- Pairwise ETF overlap with the exact shared holdings
+- Correlation matrix with near-duplicates flagged and the best diversifiers named
+- Risk attribution: each position's share of portfolio risk next to its weight
+- Volatility, beta, Sharpe ratio, drawdowns, value at risk, risk–return against the efficient frontier
 
-### Portfolio Analysis
-- **Holdings Breakdown**: Aggregate analysis combining direct holdings and ETF constituents
-- **Industry Analysis**: Portfolio exposure by industry sector
-- **Geographic Analysis**: Portfolio exposure by country
-- **Security-Level Analysis**: Total exposure to individual securities across all holdings
-- **Separate Breakdowns**: View ETF-only or direct asset-only allocations
-- **Total Exposure Calculation**: Comprehensive view of all securities including those held indirectly through ETFs
+**Performance and valuation**
+- Portfolio value against S&P 500, MSCI World, Nasdaq or DAX
+- Return attribution by holding and into price, dividends and currency; daily movers
+- Blended P/E, P/B and dividend yield of everything underneath
+- Compare tab: funds and stocks side by side, company financials (Yahoo, SEC EDGAR)
 
-### User Authentication
-- JWT-based authentication
-- Email confirmation workflow
-- Password reset functionality
-- Secure session management
+**Ask (AI agent)**
+- Plain-language questions answered with tool calls into the portfolio engine: the model narrates, the engine computes
+- What-if trades, market shocks, Monte Carlo wealth projections with goal probabilities
+- Proposes portfolio edits that are only saved after the owner accepts them
+- Conversations and household memory (goals, risk tolerance) persist across sessions
+- Provider-agnostic LLM layer (Anthropic, DeepSeek) switched by config only
 
-### Data Management
-- Asset identifier normalization to prevent duplicates
-- Multi-currency price tracking with exchange rate integration
-- Automatic USD price normalization for consistent analysis
-- Special handling for bond assets (percentage-based pricing)
+**Everything else**
+- Privacy mode (hide amounts, keep percentages) and 10 display currencies
+- Public read-only demo: a shared sample portfolio, writes refused, chat answers replayed from real recorded AI answers
+- Admin panel: accounts are created by hand (no public sign-up), passwords reset, users removed
+- iOS app (separate repository) on the same API
 
-## Tech Stack
+## Architecture
 
-### Backend
-- **Framework**: Ruby on Rails 8.0.2
-- **Database**: PostgreSQL
-- **Authentication**: Devise with JWT (devise-jwt)
-- **Background Jobs**: Sidekiq with sidekiq-cron
-- **API Serialization**: jsonapi-serializer
-- **HTTP Client**: HTTParty
-- **File Parsing**: Nokogiri (HTML), Creek (Excel), CSV
-- **Bulk Operations**: activerecord-import
+```
+            ┌──────────────────────────────┐
+ browser ──▶│ web: Rails 8 API + React SPA │──▶ PostgreSQL, Redis
+            │ (Vite, served by Thruster)   │
+            └──────┬──────────────┬────────┘
+                   │              │ POST /chat (streamed NDJSON)
+                   ▼              ▼
+   analytical: FastAPI      ai: FastAPI LLM agent
+   risk, projections,       tool calls back into
+   market data (Yahoo,      Rails (read + what-if
+   SEC EDGAR)               endpoints, per-turn JWT)
 
-### Frontend
-- **Framework**: React 18 with TypeScript
-- **Build Tool**: Vite
-- **Routing**: React Router v7
-- **State Management**: TanStack Query (React Query)
-- **Styling**: Bootstrap 5 + Tailwind CSS 4
-- **Charts**: Recharts
-- **HTTP Client**: Axios
-
-### Infrastructure
-- **Web Server**: Puma
-- **Asset Pipeline**: Vite Rails
-- **Job Queue**: Sidekiq
-- **Cache**: Solid Cache
-- **Cable**: Solid Cable
-
-## Prerequisites
-
-- Ruby 3.3.7
-- PostgreSQL 9.3+
-- Node.js 18+
-- Yarn or npm
-
-## Installation
-
-1. Clone the repository:
-```bash
-git clone <repository-url>
-cd aumora
+ worker: Sidekiq + sidekiq-cron (holdings sync, prices, cache warm-up,
+         demo answer recording)
 ```
 
-2. Install Ruby dependencies:
+- **Rails Core** owns users, portfolios, holdings, the look-through engine, scenarios and all persistence.
+- **analytical** (`services/analytical`) computes risk metrics, Monte Carlo projections and fetches market data.
+- **ai** (`services/ai`) runs the chat agent; it never computes figures itself, it fetches them through tools.
+
+More in [ARCHITECTURE.md](ARCHITECTURE.md), [ARCHITECTURE_TARGET.md](ARCHITECTURE_TARGET.md), [ROADMAP.md](ROADMAP.md) and [VISION.md](VISION.md).
+
+## Tech stack
+
+| Layer | |
+|---|---|
+| Backend | Ruby 3.3.7, Rails 8 (API), Devise + devise-jwt, PostgreSQL, Redis, Sidekiq, sidekiq-cron |
+| Frontend | React 18, TypeScript, Vite, TanStack Query, Recharts, Bootstrap |
+| Services | Python 3.12, FastAPI, NumPy, yfinance; Anthropic and OpenAI-compatible SDKs |
+| Deployment | Docker Compose (web, worker, analytical, ai), GitHub Actions CI |
+
+## Running locally
+
+Prerequisites: Ruby 3.3.7, Node 18+, PostgreSQL, Redis, Python 3.12.
+
 ```bash
 bundle install
-```
-
-3. Install JavaScript dependencies:
-```bash
 npm install
-# or
-yarn install
+bin/rails db:prepare
+bin/rails etf_data:import_ishares_etfs     # the iShares fund list (db/seed_data)
+
+# Python services (optional: analytics and the AI chat)
+for s in analytical ai; do (cd services/$s && python -m venv .venv && .venv/bin/pip install -r requirements.txt); done
+
+gem install foreman   # bin/dev runs Procfile.dev with it
+bin/dev               # Rails :3000, Vite, Sidekiq, analytical :8000, ai :8001
 ```
 
-4. Set up the database:
+Then open http://localhost:3000.
+
 ```bash
-rails db:create
-rails db:migrate
+bin/rails demo:setup                          # public demo account, sample portfolio, recorded answers
+bin/rails users:grant_admin EMAIL=you@example.com   # admin rights for user management at /admin
 ```
 
-5. Configure environment variables:
-Create a `.env` file in the root directory with the following variables:
+### Environment
+
+| Variable | Used for |
+|---|---|
+| `DATABASE_URL` or `DATABASE_HOST` / `_PORT` / `_USERNAME` / `_PASSWORD` | PostgreSQL |
+| `REDIS_URL` | Sidekiq, cache, rate limits |
+| `SECRET_KEY_BASE`, `RAILS_MASTER_KEY` | Rails secrets; JWT signing derives from `SECRET_KEY_BASE` |
+| `CURRENCY_API_KEY` | exchange rates (currencyapi.com) |
+| `OPENFIGI_API_KEY` | optional, ISIN lookup |
+| `SEC_USER_AGENT` | optional, enables SEC EDGAR financials (a contact string) |
+| `AI_PROVIDER`, `AI_MODEL`, `ANTHROPIC_API_KEY` / `DEEPSEEK_API_KEY` | the AI service |
+| `SIDEKIQ_USERNAME`, `SIDEKIQ_PASSWORD` | `/sidekiq` UI login in production (locked when unset) |
+| `ETF_SYNC_TOKEN` | operator token for `POST /api/v1/etfs/sync` (off when unset) |
+
+## Tests
+
 ```bash
-# Database
-DATABASE_HOST=localhost
-DATABASE_PORT=5432
-DATABASE_USERNAME=postgres
-DATABASE_PASSWORD=your_password
-DATABASE_NAME_DEVELOPMENT=aumora_development
-DATABASE_NAME_TEST=aumora_test
-
-# Rails
-SECRET_KEY_BASE=your_secret_key_base
-RAILS_ENV=development
-
-# Currency API (for exchange rate conversion)
-CURRENCY_API_KEY=your_currency_api_key
-
-# Sidekiq (optional, defaults provided)
-SIDEKIQ_USERNAME=admin
-SIDEKIQ_PASSWORD=password
-
-# Frontend URL (for email links)
-FRONTEND_URL=http://localhost:5173
+PARALLEL_WORKERS=1 bin/rails test
+(cd services/analytical && ruff check . && python -m pytest)
+(cd services/ai && ruff check . && python -m pytest)
+npx tsc --noEmit -p tsconfig.json
 ```
 
-6. Seed initial data (optional):
-```bash
-# Import iShares ETF list
-rails etf_data:import_ishares_etfs
-```
-
-## Running the Application
-
-### Development
-
-Start the Rails server:
-```bash
-rails server
-```
-
-In a separate terminal, start the Vite dev server:
-```bash
-npm run dev
-# or
-yarn dev
-```
-
-Start Sidekiq for background jobs:
-```bash
-bundle exec sidekiq
-```
-
-The application will be available at:
-- Frontend: http://localhost:5173
-- Backend API: http://localhost:3000
-- Sidekiq Dashboard: http://localhost:3000/sidekiq
-
-### Production
-
-Build assets:
-```bash
-npm run build
-# or
-yarn build
-```
-
-Start the application:
-```bash
-rails server -e production
-```
-
-## Project Structure
+## Project structure
 
 ```
-aumora/
-├── app/
-│   ├── controllers/
-│   │   └── api/v1/          # RESTful API controllers
-│   ├── models/               # ActiveRecord models
-│   ├── services/             # Business logic services
-│   │   └── etf_data/         # ETF data fetching and parsing
-│   ├── jobs/                 # Background jobs
-│   └── javascript/
-│       └── frontend/         # React/TypeScript frontend
-│           ├── components/  # React components
-│           ├── pages/       # Page components
-│           ├── hooks/       # Custom React hooks
-│           └── services/    # API service layer
-├── config/                   # Rails configuration
-├── db/
-│   ├── migrate/             # Database migrations
-│   └── seed_data/           # Seed data files
-└── lib/tasks/               # Rake tasks
+app/
+  controllers/api/v1/     REST API (portfolios, chat stream, demo, admin, …)
+  services/               look-through engine, scenarios, risk assembly, market data, demo
+  jobs/                   holdings sync, prices, cache warm-up, demo recording
+  javascript/frontend/    React app: pages, portfolio components, landing page
+services/
+  analytical/             FastAPI: risk, projections, market data
+  ai/                     FastAPI: LLM agent with tool use
+db/                       schema, migrations, iShares fund list
+lib/tasks/                rake tasks (ETF data, demo, users, maintenance)
+docker-compose.yaml       production stack
 ```
-
-## API Endpoints
-
-### Authentication
-- `POST /api/v1/login` - User login
-- `DELETE /api/v1/logout` - User logout
-- `POST /api/v1/users` - User registration
-- `GET /api/v1/users/current` - Current user info
-
-### Portfolios
-- `GET /api/v1/portfolios` - List user portfolios
-- `POST /api/v1/portfolios` - Create portfolio
-- `GET /api/v1/portfolios/:id` - Get portfolio details
-- `PUT /api/v1/portfolios/:id` - Update portfolio
-- `DELETE /api/v1/portfolios/:id` - Delete portfolio
-- `GET /api/v1/portfolios/:id/holdings_breakdown` - Combined breakdown
-- `GET /api/v1/portfolios/:id/etf_holdings_breakdown` - ETF-only breakdown
-- `GET /api/v1/portfolios/:id/asset_holdings_breakdown` - Asset-only breakdown
-- `GET /api/v1/portfolios/:id/total_holdings_exposure` - Total exposure analysis
-
-### Portfolio Entries
-- `POST /api/v1/portfolios/:id/entries` - Add ETF to portfolio
-- `PUT /api/v1/portfolios/:id/entries/:entry_id` - Update ETF entry
-- `DELETE /api/v1/portfolios/:id/entries/:entry_id` - Remove ETF
-
-### Portfolio Asset Entries
-- `POST /api/v1/portfolios/:id/asset_entries` - Add direct asset
-- `PUT /api/v1/portfolios/:id/asset_entries/:id` - Update asset entry
-- `DELETE /api/v1/portfolios/:id/asset_entries/:id` - Remove asset
-
-### ETFs
-- `GET /api/v1/etfs` - List all ETFs
-- `GET /api/v1/etfs/:id` - Get ETF details
-- `GET /api/v1/etfs/:id/holdings` - Get ETF holdings
-
-### ETF Synchronization
-- `POST /api/v1/etfs/sync` - Trigger ETF data synchronization
-
-## Background Jobs
-
-### ETF Data Synchronization
-The application uses Sidekiq to process ETF data fetching asynchronously:
-
-- `EtfSyncJob`: Orchestrates batch ETF synchronization with rate limiting
-- `EtfDataFetchJob`: Fetches holdings data for individual ETFs
-- `ScheduledEtfSyncJob`: Scheduled job for automatic updates
-
-Jobs are configured with throttling to respect provider rate limits:
-- Batch processing with configurable batch sizes
-- Staggered execution to avoid overwhelming external APIs
-- Automatic retry on failure
-
-## Data Models
-
-### Core Models
-- **User**: Authentication and user accounts
-- **Portfolio**: User-owned portfolio containers
-- **ETF**: Exchange-traded funds with provider information
-- **Asset**: Individual securities (stocks, bonds, etc.)
-- **ETFProvider**: Data source providers (e.g., iShares)
-
-### Relationship Models
-- **PortfolioEntry**: Links portfolios to ETFs (shares owned)
-- **PortfolioAssetEntry**: Direct asset holdings in portfolios
-- **EtfHolding**: Links ETFs to Assets with weights and dates
-- **ExchangeRate**: Currency conversion rates
-
-## Key Features Implementation
-
-### Asset Identifier Normalization
-The system normalizes asset identifiers to prevent duplicates by:
-- Removing exchange prefixes (NYSE:, NASDAQ:, etc.)
-- Standardizing separators
-- Handling ISINs specially
-- Using PostgreSQL advisory locks for concurrency safety
-
-### Multi-Currency Support
-- Tracks asset prices in original currency
-- Automatically converts to USD using exchange rate API
-- Handles bond assets differently (percentage-based pricing)
-- Updates exchange rates periodically
-
-### Portfolio Analysis Engine
-The analysis engine aggregates:
-1. Direct asset holdings (shares × current price)
-2. ETF holdings (ETF shares × ETF price × constituent weights)
-3. Calculates exposure by:
-   - Individual securities
-   - Industry sectors
-   - Geographic regions
-
-## Development
-
-### Running Tests
-```bash
-rails test
-```
-
-### Code Quality
-The project uses RuboCop for Ruby code style:
-```bash
-bundle exec rubocop
-```
-
-### Database Migrations
-```bash
-rails db:migrate
-rails db:rollback
-```
-
-### Rake Tasks
-- `rails etf_data:import_ishares_etfs` - Import ETF list from XLS
-- `rails etf_data:process_holdings_file[TICKER,FILE_PATH]` - Process holdings file
-- `rails exchange_rates:fetch` - Update exchange rates
-
-## Deployment
-
-The application includes:
-- Dockerfile for containerization
-- Kamal deployment configuration
-- Production-ready Sidekiq setup
-- Health check endpoint at `/up`

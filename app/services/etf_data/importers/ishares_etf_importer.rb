@@ -57,19 +57,20 @@ module EtfData
           return []
         end
         
-        # Process data rows
-        sheet.simple_rows.drop(header_row_index + 1).each_with_index do |row, index|
-          
+        # Process data rows — drop header row plus one extra meta row (row 1 is a second header)
+        sheet.simple_rows.drop(header_row_index + 2).each_with_index do |row, index|
+
           # Extract data from row using identified columns
           ticker = row[headers[:ticker]]
           name = row[headers[:name]]
           isin = row[headers[:isin]]
           asset_class = row[headers[:asset_class]] if headers[:asset_class]
-          
+
           puts "Processing row: Ticker=#{ticker}, Name=#{name}, ISIN=#{isin}"
-          
-          # Skip if any required field is missing
+
+          # Skip if any required field is missing or ticker is a placeholder dash
           next unless ticker.present? && name.present? && isin.present?
+          next if ticker.strip == '-'
           
           # Create or update ETF
           metadata = {
@@ -142,23 +143,23 @@ module EtfData
           return []
         end
         
-        # Process data rows
+        # Process data rows — drop header row plus one extra meta row (row 1 is a second header)
         etfs_imported = []
-        rows.drop(header_index + 1).each_with_index do |row, index|
-         
-          
+        rows.drop(header_index + 2).each_with_index do |row, index|
+
           cells = row.xpath('.//ss:Cell/ss:Data', 'ss' => 'urn:schemas-microsoft-com:office:spreadsheet')
-          
+
           # Extract cell values
           ticker = cells[headers[:ticker]]&.text
           name = cells[headers[:name]]&.text
           isin = cells[headers[:isin]]&.text
           asset_class = headers[:asset_class] ? cells[headers[:asset_class]]&.text : nil
-          
+
           puts "Processing row: Ticker=#{ticker}, Name=#{name}, ISIN=#{isin}"
-          
-          # Skip if any required field is missing
+
+          # Skip if any required field is missing or ticker is a placeholder dash
           next unless ticker.present? && name.present? && isin.present?
+          next if ticker.strip == '-'
           
           # Create or update ETF
           metadata = {

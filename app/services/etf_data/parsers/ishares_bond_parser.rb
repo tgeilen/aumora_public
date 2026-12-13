@@ -121,8 +121,15 @@ module EtfData
               sector = normalize_sector(row[column_mapping[:sector]]&.strip)
             end
             
-            # Get asset class, always bond for this parser
+            # Classify per-row from the asset-class column when present; only fall
+            # back to 'bond' when the holding's own class is blank/unknown. A
+            # misrouted equity fund (or an equity inside a mixed fund) must not be
+            # force-labelled a bond.
             asset_class = 'bond'
+            if column_mapping[:asset_class]
+              detected = determine_asset_type(row[column_mapping[:asset_class]]&.strip)
+              asset_class = detected if detected.present? && detected != 'other'
+            end
             
             # Get country, if provided
             country = nil
@@ -204,6 +211,8 @@ module EtfData
             holding[:sector] = sector if sector.present?
             holding[:asset_class] = asset_class
             holding[:country] = country if country.present?
+            isin = column_mapping[:isin] && row[column_mapping[:isin]].to_s.strip.upcase
+            holding[:isin] = isin if isin.to_s.match?(/\A[A-Z]{2}[A-Z0-9]{9}\d\z/)
             holding[:duration] = duration if duration.present?
             holding[:maturity] = maturity if maturity.present?
             holding[:coupon] = coupon if coupon.present?
@@ -212,8 +221,8 @@ module EtfData
             
             Rails.logger.debug("Adding bond holding: #{holding.inspect}")
             
-            # Only add if we haven't seen this exact holding before
-            holdings << holding unless holdings.any? { |h| h[:identifier] == identifier && h[:as_of_date] == @as_of_date }
+            # Keep repeated tickers (an issuer's several bonds, share lines): Etf#update_holdings_from_data sums them per asset.
+            holdings << holding
           end
         rescue => e
           Rails.logger.error("Error processing row in IsharesBondParser: #{e.message}")
@@ -264,6 +273,7 @@ module EtfData
             asset_class: headers.find { |h| h == 'asset class' },
             weight: headers.find { |h| h.include?('weight') },
             country: headers.find { |h| h == 'location' },
+            isin: headers.find { |h| h == 'isin' },
             duration: headers.find { |h| h == 'duration' },
             maturity: headers.find { |h| h == 'maturity' },
             coupon: headers.find { |h| h == 'coupon' },
@@ -279,6 +289,7 @@ module EtfData
             asset_class: headers.find { |h| h == 'anlageklasse' },
             weight: headers.find { |h| h.include?('gewichtung') || h.include?('(%)') },
             country: headers.find { |h| h == 'standort' },
+            isin: headers.find { |h| h == 'isin' },
             duration: headers.find { |h| h == 'duration' },
             maturity: headers.find { |h| h.include?('fälligkeit') },
             coupon: headers.find { |h| h == 'kupon' },
@@ -323,6 +334,7 @@ module EtfData
         asset_class_idx = headers.find_index { |h| h&.downcase == 'anlageklasse' || h&.downcase == 'asset class' }
         weight_idx = headers.find_index { |h| h&.downcase&.include?('gewichtung') || h&.downcase&.include?('weight') }
         country_idx = headers.find_index { |h| h&.downcase == 'standort' || h&.downcase == 'location' }
+        isin_idx = headers.find_index { |h| h&.downcase == 'isin' }
         duration_idx = headers.find_index { |h| h&.downcase == 'duration' }
         maturity_idx = headers.find_index { |h| h&.downcase&.include?('fälligkeit') || h&.downcase == 'maturity' }
         coupon_idx = headers.find_index { |h| h&.downcase == 'kupon' || h&.downcase == 'coupon' }
@@ -416,8 +428,13 @@ module EtfData
               sector = normalize_sector(row[sector_idx]&.strip)
             end
             
-            # Always bond for this parser
+            # Classify per-row from the asset-class column when present; only fall
+            # back to 'bond' when the holding's own class is blank/unknown.
             asset_class = 'bond'
+            if asset_class_idx && row[asset_class_idx]
+              detected = determine_asset_type(row[asset_class_idx]&.strip)
+              asset_class = detected if detected.present? && detected != 'other'
+            end
             
             # Get country
             country = nil
@@ -472,6 +489,8 @@ module EtfData
             holding[:sector] = sector if sector.present?
             holding[:asset_class] = asset_class
             holding[:country] = country if country.present?
+            manual_isin = isin_idx && row[isin_idx].to_s.strip.upcase
+            holding[:isin] = manual_isin if manual_isin.to_s.match?(/\A[A-Z]{2}[A-Z0-9]{9}\d\z/)
             holding[:duration] = duration if duration.present?
             holding[:maturity] = maturity if maturity.present?
             holding[:coupon] = coupon if coupon.present?

@@ -18,7 +18,7 @@ module EtfData
         raise NotImplementedError, "#{self.class} must implement #fetch_etf_holdings"
       end
 
-      # Abstract method to find ETF URL from JustETF
+      # Abstract method to find ETF product URL
       def find_etf_url(etf)
         raise NotImplementedError, "#{self.class} must implement #find_etf_url"
       end
