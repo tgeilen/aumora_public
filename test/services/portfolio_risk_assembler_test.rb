@@ -34,16 +34,16 @@ class PortfolioRiskAssemblerTest < ActiveSupport::TestCase
 
   test "assembles positions with current weights, mapped series, and params" do
     fake = FakeYahoo.new(
-      "TEST.DE" => bars(["2024-01-02", 100.0], ["2024-01-03", 101.0]),
-      "GOOGL"   => bars(["2024-01-02", 150.0], ["2024-01-03", 152.0]),
-      "ACWI"    => bars(["2024-01-02", 90.0],  ["2024-01-03", 90.5])
+      "TEST.DE" => bars([ "2024-01-02", 100.0 ], [ "2024-01-03", 101.0 ]),
+      "GOOGL"   => bars([ "2024-01-02", 150.0 ], [ "2024-01-03", 152.0 ]),
+      "ACWI"    => bars([ "2024-01-02", 90.0 ],  [ "2024-01-03", 90.5 ])
     )
 
     payload = PortfolioRiskAssembler.new(@portfolio, client: fake).call
 
     assert_equal "MSCI ACWI", payload[:benchmark_name]
     assert_equal 0.04, payload[:risk_free_rate]
-    assert_equal [1, 3], payload[:windows]
+    assert_equal [ 1, 3 ], payload[:windows]
     assert_equal({ "2024-01-02" => 90.0, "2024-01-03" => 90.5 }, payload[:benchmark_series])
 
     assert_equal 2, payload[:positions].size
@@ -60,7 +60,7 @@ class PortfolioRiskAssemblerTest < ActiveSupport::TestCase
     EtfPriceHistory.create!(etf: @etf, date: Date.parse("2024-02-01"), nav: 102.0, currency: "USD")
     EtfPriceHistory.create!(etf: @etf, date: Date.parse("2024-02-02"), nav: 103.5, currency: "USD")
 
-    fake = FakeYahoo.new("GOOGL" => bars(["2024-02-01", 150.0])) # ETF + benchmark return []
+    fake = FakeYahoo.new("GOOGL" => bars([ "2024-02-01", 150.0 ])) # ETF + benchmark return []
 
     payload = PortfolioRiskAssembler.new(@portfolio, client: fake).call
 

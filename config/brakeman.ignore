@@ -1,0 +1,44 @@
+{
+  "ignored_warnings": [
+    {
+      "warning_type": "SQL Injection",
+      "warning_code": 0,
+      "fingerprint": "0b6262b6eda8d738929c368420739aab58f2e1a582975c775eecebc8ae1ce8da",
+      "check_name": "SQL",
+      "message": "Possible SQL injection",
+      "file": "app/models/asset.rb",
+      "line": 34,
+      "link": "https://brakemanscanner.org/docs/warning_types/sql_injection/",
+      "code": "connection.execute(\"SELECT pg_advisory_xact_lock(#{(Zlib.crc32(extract_base_identifier(normalize_identifier(details[:asset_identifier]))) % 2147483647)})\")",
+      "confidence": "Medium",
+      "note": "Interpolates an Integer (CRC32 mod 2^31) into pg_advisory_xact_lock; no string input."
+    },
+    {
+      "warning_type": "Remote Code Execution",
+      "warning_code": 24,
+      "fingerprint": "6c8cb2b8ddf84e5f4bde5140bc6d16a528a361949ade4256c6a653dc184a7db9",
+      "check_name": "UnsafeReflection",
+      "message": "Unsafe reflection method `constantize` called on model attribute",
+      "file": "app/jobs/etf_data_fetch_job.rb",
+      "line": 105,
+      "link": "https://brakemanscanner.org/docs/warning_types/remote_code_execution/",
+      "code": "(\"EtfData::Fetchers::#{EtfProvider.find_by(:name => provider_name).name.capitalize}Fetcher\" or \"EtfData::Fetchers::IsharesFetcher\").constantize",
+      "confidence": "Medium",
+      "note": "Class name built from an EtfProvider row (operator-managed) between a fixed EtfData::Fetchers:: prefix and Fetcher suffix, with an IsharesFetcher fallback; no user input reaches it."
+    },
+    {
+      "warning_type": "SQL Injection",
+      "warning_code": 0,
+      "fingerprint": "d8c97528b72beb0e836b1dc2fab90bd39fd2905343f697df8213969736fa1aeb",
+      "check_name": "SQL",
+      "message": "Possible SQL injection",
+      "file": "app/services/portfolio_change_planner.rb",
+      "line": 188,
+      "link": "https://brakemanscanner.org/docs/warning_types/sql_injection/",
+      "code": "model.where(\"LOWER(#{id_col}) = :q OR LOWER(yahoo_ticker) = :q\", :q => ref.downcase)",
+      "confidence": "Weak",
+      "note": "id_col is one of two hard-coded column names (ticker / identifier); the user value is bound as :q."
+    }
+  ],
+  "brakeman_version": "7.0.2"
+}

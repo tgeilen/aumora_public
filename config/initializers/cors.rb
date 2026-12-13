@@ -7,15 +7,15 @@
 
 Rails.application.config.middleware.insert_before 0, Rack::Cors do
   allow do
-    origins 'localhost:5173', '127.0.0.1:5173', 'localhost:5174', '127.0.0.1:5174',
-            'localhost:3000', '127.0.0.1:3000', 'localhost:3036', '127.0.0.1:3036',
-            '192.168.178.123:3000', '192.168.178.123:3036',
+    origins "localhost:5173", "127.0.0.1:5173", "localhost:5174", "127.0.0.1:5174",
+            "localhost:3000", "127.0.0.1:3000", "localhost:3036", "127.0.0.1:3036",
+            "192.168.178.123:3000", "192.168.178.123:3036",
             /\A192\.168\.\d+\.\d+:3000\z/, /\A192\.168\.\d+\.\d+:3036\z/,
-            'https://app.aumora.tech', 'app.aumora.tech'
+            "https://app.aumora.tech", "app.aumora.tech"
 
-    resource '*',
+    resource "*",
       headers: :any,
-      methods: [:get, :post, :put, :patch, :delete, :options, :head],
+      methods: [ :get, :post, :put, :patch, :delete, :options, :head ],
       credentials: true
   end
-end 
+end

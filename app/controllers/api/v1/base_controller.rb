@@ -52,7 +52,7 @@ module Api
       # The authenticate_user! method is provided by Devise
 
       def current_user
-        @current_user ||= warden.authenticate(:scope => :user)
+        @current_user ||= warden.authenticate(scope: :user)
       end
 
       def demo_account?

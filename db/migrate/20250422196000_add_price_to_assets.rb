@@ -4,4 +4,4 @@ class AddPriceToAssets < ActiveRecord::Migration[8.0]
     add_column :assets, :price_currency, :string
     add_column :assets, :price_as_of_date, :datetime
   end
-end 
+end

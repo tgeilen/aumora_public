@@ -10,11 +10,11 @@ class CreateAssets < ActiveRecord::Migration[8.0]
 
       t.timestamps
     end
-    
+
     add_index :assets, :identifier, unique: true
     add_index :assets, :name
     add_index :assets, :asset_type
     add_index :assets, :industry
     add_index :assets, :country
   end
-end 
+end

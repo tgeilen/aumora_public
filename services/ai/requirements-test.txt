@@ -4,6 +4,7 @@
 fastapi>=0.110
 pydantic>=2.6
 anthropic>=0.69
+openai>=1.40   # DeepSeek adapter (OpenAI-compatible SDK), imported at load
 pytest>=8
 httpx>=0.27
 ruff>=0.4

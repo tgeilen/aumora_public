@@ -5,8 +5,8 @@ class InstrumentComparisonTest < ActiveSupport::TestCase
   # MSFT's first date so the returns cover the same window.
   class FakePrices
     SERIES = {
-      "AAPL" => [["2026-01-02", 100.0], ["2026-02-02", 110.0], ["2026-03-02", 121.0]],
-      "MSFT" => [["2026-02-02", 200.0], ["2026-03-02", 180.0]]
+      "AAPL" => [ [ "2026-01-02", 100.0 ], [ "2026-02-02", 110.0 ], [ "2026-03-02", 121.0 ] ],
+      "MSFT" => [ [ "2026-02-02", 200.0 ], [ "2026-03-02", 180.0 ] ]
     }.freeze
 
     def fetch_historical(ticker, from:, to: nil)
@@ -49,13 +49,13 @@ class InstrumentComparisonTest < ActiveSupport::TestCase
     assert_in_delta(-0.10, msft[:return_common_window], 1e-6)
     assert_equal 40.0, aapl[:fundamentals]["trailing_pe"]
     assert_equal({ "price" => 1.0 }, aapl[:profile])
-    assert_equal [{ date: "2026-02-02", "AAPL" => 0.0, "MSFT" => 0.0 },
-                  { date: "2026-03-02", "AAPL" => 0.1, "MSFT" => -0.1 }], result[:chart][:points]
+    assert_equal [ { date: "2026-02-02", "AAPL" => 0.0, "MSFT" => 0.0 },
+                  { date: "2026-03-02", "AAPL" => 0.1, "MSFT" => -0.1 } ], result[:chart][:points]
     refute aapl.key?(:series)
   end
 
   test "unresolved refs are reported alongside the resolved ones" do
-    result = compare(["AAPL", "MSFT", "Nonexistent Corp"])
+    result = compare([ "AAPL", "MSFT", "Nonexistent Corp" ])
     assert_equal 2, result[:instruments].size
     assert_equal "Nonexistent Corp", result[:unresolved].first[:ref]
     assert_equal "unknown", result[:unresolved].first[:status].to_s

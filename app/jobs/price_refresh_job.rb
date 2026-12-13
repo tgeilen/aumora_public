@@ -10,7 +10,7 @@ class PriceRefreshJob < ApplicationJob
 
     all_symbols = etf_map.keys + asset_map.keys
     if all_symbols.empty?
-      Rails.logger.info('PriceRefreshJob: no symbols to refresh')
+      Rails.logger.info("PriceRefreshJob: no symbols to refresh")
       return
     end
 
@@ -66,7 +66,7 @@ class PriceRefreshJob < ApplicationJob
   # Returns the USD-converted price, or nil if the exchange rate is missing.
   # Never falls back to the raw foreign-currency value to avoid silent corruption.
   def to_usd(price, currency)
-    return price if currency.blank? || currency.upcase == 'USD'
+    return price if currency.blank? || currency.upcase == "USD"
 
     converted = ExchangeRate.convert_to_usd(price, currency)
     if converted.nil?

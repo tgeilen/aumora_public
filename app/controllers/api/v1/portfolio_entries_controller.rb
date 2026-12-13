@@ -3,8 +3,8 @@ module Api
     class PortfolioEntriesController < BaseController
       before_action :authenticate_user!
       before_action :set_portfolio
-      after_action :warm_portfolio_caches, only: [:create, :update, :destroy]
-      before_action :set_entry, only: [:show, :update, :destroy]
+      after_action :warm_portfolio_caches, only: [ :create, :update, :destroy ]
+      before_action :set_entry, only: [ :show, :update, :destroy ]
 
       def index
         entries = @portfolio.portfolio_entries.includes(:etf)
@@ -56,13 +56,13 @@ module Api
       def set_portfolio
         @portfolio = current_user.portfolios.find(params[:portfolio_id])
       rescue ActiveRecord::RecordNotFound
-        render json: { error: 'Portfolio not found' }, status: :not_found
+        render json: { error: "Portfolio not found" }, status: :not_found
       end
 
       def set_entry
         @entry = @portfolio.portfolio_entries.find(params[:id])
       rescue ActiveRecord::RecordNotFound
-        render json: { error: 'Entry not found' }, status: :not_found
+        render json: { error: "Entry not found" }, status: :not_found
       end
 
       def entry_params
@@ -72,11 +72,11 @@ module Api
       def convert_purchase_price_to_usd(entry)
         return unless entry.purchase_price.present?
         currency = params.dig(:entry, :purchase_currency).to_s.upcase
-        return if currency.blank? || currency == 'USD'
+        return if currency.blank? || currency == "USD"
 
         usd = ExchangeRate.convert_to_usd(entry.purchase_price, currency)
         entry.purchase_price = usd if usd
       end
     end
   end
-end 
+end

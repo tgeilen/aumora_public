@@ -10,8 +10,8 @@ class CreateEtfs < ActiveRecord::Migration[8.0]
 
       t.timestamps
     end
-    
+
     add_index :etfs, :ticker
-    add_index :etfs, [:ticker, :provider_id], unique: true
+    add_index :etfs, [ :ticker, :provider_id ], unique: true
   end
 end

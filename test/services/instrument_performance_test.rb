@@ -3,8 +3,8 @@ require "test_helper"
 class InstrumentPerformanceTest < ActiveSupport::TestCase
   class FakeYahoo
     def fetch_historical(_ticker, from:, to: nil)
-      [{ date: Date.new(2024, 1, 1), close: 100.0 },
-       { date: Date.new(2024, 6, 1), close: 125.0 }]
+      [ { date: Date.new(2024, 1, 1), close: 100.0 },
+       { date: Date.new(2024, 6, 1), close: 125.0 } ]
     end
   end
 

@@ -1,17 +1,17 @@
-require 'json'
+require "json"
 
 namespace :proxy do
   desc "Convert Free_Proxy_List.json to the format used in proxyList.json"
   task :format do
-    input_file = 'tmp/Free_Proxy_List.json'
-    output_file = 'tmp/formatted_proxy_list.json'
-    
+    input_file = "tmp/Free_Proxy_List.json"
+    output_file = "tmp/formatted_proxy_list.json"
+
     puts "Reading #{input_file}..."
-    
+
     begin
       # Read and parse the input file
       input_data = JSON.parse(File.read(input_file))
-      
+
       # Transform data to the target format
       formatted_data = input_data.map do |proxy|
         begin
@@ -19,9 +19,9 @@ namespace :proxy do
         rescue
           protocol = "http"
         end
-        
+
         port = proxy["port"].to_i
-        
+
         {
           "ip" => proxy["ip"],
           "port" => port,
@@ -30,7 +30,7 @@ namespace :proxy do
           "speed" => proxy["speed"] || proxy["latency"] || 1.0
         }
       end
-      
+
       # Write the formatted data
       File.write(output_file, JSON.pretty_generate(formatted_data))
       puts "Successfully converted #{input_data.length} proxies to #{output_file}"
@@ -39,11 +39,11 @@ namespace :proxy do
       puts e.backtrace
     end
   end
-  
+
   desc "Run test to verify the format conversion works correctly"
   task :test do
     puts "Running proxy format conversion test..."
-    
+
     begin
       # Sample data from Free_Proxy_List.json
       sample_proxy = {
@@ -60,7 +60,7 @@ namespace :proxy do
         "latency" => 7.102,
         "org" => "Linode, LLC",
         "port" => "71",
-        "protocols" => ["socks4"],
+        "protocols" => [ "socks4" ],
         "region" => nil,
         "responseTime" => 4804,
         "speed" => 1,
@@ -70,7 +70,7 @@ namespace :proxy do
         "upTimeSuccessCount" => 9653,
         "upTimeTryCount" => 9654
       }
-      
+
       # Expected output format
       expected_output = {
         "ip" => "139.162.151.176",
@@ -79,14 +79,14 @@ namespace :proxy do
         "url" => "socks4://139.162.151.176:71",
         "speed" => 1
       }
-      
+
       # Transform the sample
       begin
         protocol = sample_proxy["protocols"].first.downcase
       rescue
         protocol = "http"
       end
-      
+
       actual_output = {
         "ip" => sample_proxy["ip"],
         "port" => sample_proxy["port"].to_i,
@@ -94,7 +94,7 @@ namespace :proxy do
         "url" => "#{protocol}://#{sample_proxy["ip"]}:#{sample_proxy["port"]}",
         "speed" => sample_proxy["speed"] || sample_proxy["latency"] || 1.0
       }
-      
+
       # Verify the transformation is correct
       if actual_output == expected_output
         puts "PASS: Proxy format transformation works correctly"
@@ -104,28 +104,28 @@ namespace :proxy do
         puts "Expected: #{JSON.pretty_generate(expected_output)}"
         puts "Actual: #{JSON.pretty_generate(actual_output)}"
       end
-      
+
       # Process the full file as a more comprehensive test
-      input_file = 'tmp/Free_Proxy_List.json'
+      input_file = "tmp/Free_Proxy_List.json"
       if File.exist?(input_file)
         input_data = JSON.parse(File.read(input_file))
         transformed_count = input_data.length
         puts "Successfully parsed #{transformed_count} proxies from #{input_file}"
-        
+
         # Test a few random conversions
-        sample_size = [5, input_data.length].min
+        sample_size = [ 5, input_data.length ].min
         sample_indices = (0...input_data.length).to_a.sample(sample_size)
-        
+
         puts "\nSample conversions:"
         sample_indices.each do |i|
           proxy = input_data[i]
-          
+
           begin
             protocol = proxy["protocols"].first.downcase
           rescue
             protocol = "http"
           end
-          
+
           formatted = {
             "ip" => proxy["ip"],
             "port" => proxy["port"].to_i,
@@ -138,10 +138,10 @@ namespace :proxy do
       else
         puts "WARNING: #{input_file} not found, skipping full file test"
       end
-      
+
     rescue StandardError => e
       puts "Test Error: #{e.message}"
       puts e.backtrace
     end
   end
-end 
+end

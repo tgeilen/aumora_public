@@ -23,7 +23,7 @@ module Aumora
     #
     # config.time_zone = "Central Time (US & Canada)"
     # config.eager_load_paths << Rails.root.join("extras")
-    
+
     # Explicitly add app/services to autoload paths
     config.autoload_paths += %W[#{config.root}/app/services]
 
@@ -32,10 +32,10 @@ module Aumora
     config.assets.paths << Rails.root.join("app/javascript/frontend")
 
     # Add lib to autoload paths
-    config.autoload_paths += %W(#{config.root}/lib)
+    config.autoload_paths += %W[#{config.root}/lib]
 
     # Frontend URL for email links
-    config.frontend_url = ENV.fetch('FRONTEND_URL', 'http://localhost:3000')
+    config.frontend_url = ENV.fetch("FRONTEND_URL", "http://localhost:3000")
 
     # Only loads a smaller set of middleware suitable for API only apps.
     # Middleware like session, flash, cookies can be added back manually.

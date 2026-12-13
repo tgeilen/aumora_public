@@ -10,7 +10,7 @@ class NormalizeSectorAndCountryTaxonomyToGerman < ActiveRecord::Migration[8.0]
     'Materials'              => 'Materialien',
     'Energy'                 => 'Energie',
     'Real Estate'            => 'Immobilien',
-    'Utilities'              => 'Versorger',
+    'Utilities'              => 'Versorger'
   }.freeze
 
   COUNTRY_MAP = {
@@ -41,7 +41,7 @@ class NormalizeSectorAndCountryTaxonomyToGerman < ActiveRecord::Migration[8.0]
     'Argentina'            => 'Argentinien',
     'Russia'               => 'Russland',
     'Saudi Arabia'         => 'Saudi-Arabien',
-    'United Arab Emirates' => 'Ver. Arabische Emirate',
+    'United Arab Emirates' => 'Ver. Arabische Emirate'
   }.freeze
 
   def up

@@ -4,10 +4,10 @@ class User < ApplicationRecord
   devise :database_authenticatable, :registerable,
          :recoverable, :rememberable, :validatable,
          :jwt_authenticatable, jwt_revocation_strategy: JwtDenylist
-         
+
   has_many :portfolios, dependent: :destroy
   has_one :household_profile, dependent: :destroy
-  belongs_to :active_portfolio, class_name: 'Portfolio', optional: true
+  belongs_to :active_portfolio, class_name: "Portfolio", optional: true
 
   # The shared public-demo account (PublicDemo) can't be deleted through any
   # route — Devise's own DELETE /users included. Clear the flag first to remove it.

@@ -197,7 +197,7 @@ class PortfolioSnapshot
         as_of:   holdings_as_of&.to_s
       },
       prices: {
-        sources: ["yahoo_finance", "provider_nav"],
+        sources: [ "yahoo_finance", "provider_nav" ],
         as_of:   prices_as_of&.iso8601
       },
       fx: {

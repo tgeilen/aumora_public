@@ -1,7 +1,7 @@
 class EtfSyncJob < ApplicationJob
   queue_as :etf_sync
 
-  SPREAD_HOURS = ENV.fetch('ETF_SYNC_SPREAD_HOURS', '20').to_f
+  SPREAD_HOURS = ENV.fetch("ETF_SYNC_SPREAD_HOURS", "20").to_f
 
   around_perform do |job, block|
     etf_ids = job.arguments.first
@@ -47,4 +47,4 @@ class EtfSyncJob < ApplicationJob
 
     Rails.logger.info("[EtfSyncJob] All #{total} ETF data fetch jobs scheduled")
   end
-end 
+end

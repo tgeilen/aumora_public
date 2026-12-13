@@ -1,40 +1,40 @@
-require 'csv'
+require "csv"
 
 module EtfData
   class HeaderPatternVisualizer
     attr_reader :analysis_dir, :patterns
-    
+
     def initialize(analysis_dir = nil)
-      @analysis_dir = analysis_dir || Rails.root.join('tmp', 'csv_headers_analysis')
+      @analysis_dir = analysis_dir || Rails.root.join("tmp", "csv_headers_analysis")
       @patterns = {}
       @pattern_frequencies = Hash.new(0)
     end
-    
+
     def analyze
       unless Dir.exist?(@analysis_dir) && Dir.glob("#{@analysis_dir}/*.csv").any?
         Rails.logger.error("No CSV files found in #{@analysis_dir}")
         return false
       end
-      
+
       # Track all unique fields across all patterns
       @all_fields = []
       @all_files = Dir.glob("#{@analysis_dir}/*.csv")
-      
+
       # First pass: collect all header patterns
       @all_files.each do |file_path|
         extract_header_pattern(file_path)
       end
-      
+
       # Sort patterns by frequency
       @patterns = @patterns.sort_by { |_, data| -data[:count] }.to_h
-      
+
       true
     end
-    
+
     def generate_visual_report
-      output_file = Rails.root.join('tmp', 'csv_header_visual_comparison.html')
-      
-      File.open(output_file, 'w') do |file|
+      output_file = Rails.root.join("tmp", "csv_header_visual_comparison.html")
+
+      File.open(output_file, "w") do |file|
         file.puts <<~HTML
           <!DOCTYPE html>
           <html>
@@ -62,7 +62,7 @@ module EtfData
             <p>Generated at: #{Time.current}</p>
             <p>Total files analyzed: #{@all_files.size}</p>
             <p>Unique patterns found: #{@patterns.size}</p>
-            
+          #{'  '}
             <div class="notes">
               <p><strong>Notes:</strong></p>
               <ul>
@@ -71,7 +71,7 @@ module EtfData
                 <li><strong>Red cells</strong>: Missing fields in this pattern</li>
               </ul>
             </div>
-            
+          #{'  '}
             <h2>Pattern Summary</h2>
             <table>
               <tr>
@@ -83,13 +83,13 @@ module EtfData
                 <th>Header Row</th>
               </tr>
         HTML
-        
+
         @patterns.each_with_index do |(key, pattern), idx|
           sample_tickers = pattern[:tickers].first(5).join(", ")
           if pattern[:tickers].size > 5
             sample_tickers += " and #{pattern[:tickers].size - 5} more"
           end
-          
+
           file.puts <<~HTML
             <tr>
               <td>Pattern #{idx + 1}</td>
@@ -101,9 +101,9 @@ module EtfData
             </tr>
           HTML
         end
-        
+
         file.puts "</table>"
-        
+
         # Create a list of normalized field names across all patterns
         all_field_names = []
         @patterns.each do |_, pattern|
@@ -112,31 +112,31 @@ module EtfData
             all_field_names << normalized unless all_field_names.include?(normalized)
           end
         end
-        
+
         # Sort field names to group similar fields together
         all_field_names.sort!
-        
+
         # Generate the detailed comparison table
         file.puts "<h2>Detailed Pattern Comparison</h2>"
         file.puts "<table>"
-        
+
         # Header row with pattern numbers
         file.puts "<tr><th>Field Name</th>"
         @patterns.each_with_index do |(_, _), idx|
           file.puts "<th>Pattern #{idx + 1}</th>"
         end
         file.puts "</tr>"
-        
+
         # For each potential field
         all_field_names.each do |field_name|
           file.puts "<tr>"
           file.puts "<td>#{field_name}</td>"
-          
+
           # For each pattern, check if it has this field
           @patterns.each do |_, pattern|
             found = false
             actual_name = ""
-            
+
             pattern[:headers].each do |header|
               if normalize_field_name(header.to_s) == field_name
                 found = true
@@ -144,7 +144,7 @@ module EtfData
                 break
               end
             end
-            
+
             if found
               # Check if it's an exact match or just a normalized match
               if actual_name.downcase == field_name.downcase
@@ -156,15 +156,15 @@ module EtfData
               file.puts "<td class='no-match'>-</td>"
             end
           end
-          
+
           file.puts "</tr>"
         end
-        
+
         file.puts "</table>"
-        
+
         # Add pattern details section
         file.puts "<h2>Pattern Details</h2>"
-        
+
         @patterns.each_with_index do |(key, pattern), idx|
           file.puts <<~HTML
             <h3>Pattern #{idx + 1}</h3>
@@ -173,11 +173,11 @@ module EtfData
               <span><strong>Delimiter:</strong> '#{pattern[:delimiter]}'</span>
               <span><strong>Sample file:</strong> #{pattern[:sample_file]}</span>
             </div>
-            
+
             <div class="ticker-list">
               <strong>ETFs using this pattern (#{pattern[:tickers].size}):</strong> #{pattern[:tickers].join(', ')}
             </div>
-            
+
             <h4>Headers:</h4>
             <table>
               <tr>
@@ -186,11 +186,11 @@ module EtfData
                 <th>Suggested Mapping</th>
               </tr>
           HTML
-          
+
           pattern[:headers].each_with_index do |header, hidx|
             header_str = header.to_s.strip
             suggested_mapping = suggest_mapping_for_header(header_str)
-            
+
             file.puts <<~HTML
               <tr>
                 <td>#{hidx}</td>
@@ -199,10 +199,10 @@ module EtfData
               </tr>
             HTML
           end
-          
+
           file.puts "</table>"
         end
-        
+
         # Complete the HTML
         file.puts <<~HTML
             <hr>
@@ -211,37 +211,37 @@ module EtfData
           </html>
         HTML
       end
-      
+
       Rails.logger.info("Visual header pattern comparison saved to #{output_file}")
       output_file
     end
-    
+
     private
-    
+
     def extract_header_pattern(file_path)
-      filename = File.basename(file_path, '.csv')
-      ticker = filename.split('_').first
-      
+      filename = File.basename(file_path, ".csv")
+      ticker = filename.split("_").first
+
       begin
         # Read file to analyze headers
-        content = File.read(file_path, encoding: 'bom|utf-8')
+        content = File.read(file_path, encoding: "bom|utf-8")
         lines = content.lines.map(&:strip).reject(&:empty?)[0..20] # First 20 non-empty lines
-        
+
         # Try to find header row
         header_row_index = find_header_row(lines)
-        
+
         if header_row_index >= 0
           header_row = lines[header_row_index]
-          
+
           # Parse header using correct delimiter
-          delimiter = content.include?(';') ? ';' : ','
+          delimiter = content.include?(";") ? ";" : ","
           begin
             headers = CSV.parse_line(header_row, col_sep: delimiter)
-            
+
             if headers
               # Generate a key for this header pattern
-              pattern_key = headers.map { |h| normalize_field_name(h.to_s) }.join('|')
-              
+              pattern_key = headers.map { |h| normalize_field_name(h.to_s) }.join("|")
+
               # Record pattern if it's new
               unless @patterns[pattern_key]
                 @patterns[pattern_key] = {
@@ -253,7 +253,7 @@ module EtfData
                   row: header_row_index
                 }
               end
-              
+
               @patterns[pattern_key][:count] += 1
               @patterns[pattern_key][:tickers] << ticker unless @patterns[pattern_key][:tickers].include?(ticker)
             end
@@ -265,41 +265,41 @@ module EtfData
         Rails.logger.error("Error analyzing #{filename}: #{e.message}")
       end
     end
-    
+
     def find_header_row(lines)
       lines.each_with_index do |line, idx|
         line_lower = line.downcase
-        
+
         # Primary check
-        if (line_lower.include?('ticker') || line_lower.include?('emittententicker')) && 
-           (line_lower.include?('weight') || line_lower.include?('gewichtung') || line_lower.include?('name'))
+        if (line_lower.include?("ticker") || line_lower.include?("emittententicker")) &&
+           (line_lower.include?("weight") || line_lower.include?("gewichtung") || line_lower.include?("name"))
           return idx
         end
-        
+
         # Secondary check
-        if line_lower.include?('name') && 
-           (line_lower.include?('sektor') || line_lower.include?('sector') || 
-            line_lower.include?('standort') || line_lower.include?('location'))
+        if line_lower.include?("name") &&
+           (line_lower.include?("sektor") || line_lower.include?("sector") ||
+            line_lower.include?("standort") || line_lower.include?("location"))
           return idx
         end
-        
+
         # Tertiary check - enough header indicators
-        header_indicators = ['name', 'ticker', 'weight', 'sector', 'class', 'location', 'price', 
-                           'klasse', 'gewichtung', 'sektor', 'standort', 'preis']
+        header_indicators = [ "name", "ticker", "weight", "sector", "class", "location", "price",
+                           "klasse", "gewichtung", "sektor", "standort", "preis" ]
         matches = header_indicators.count { |indicator| line_lower.include?(indicator) }
         if matches >= 3
           return idx
         end
       end
-      
+
       -1
     end
-    
+
     def normalize_field_name(name)
       return "" if name.nil?
-      
+
       name = name.to_s.downcase.strip
-      
+
       # Common field name normalizations
       case name
       when /^emittententicker$/, /^ticker$/
@@ -328,10 +328,10 @@ module EtfData
         name
       end
     end
-    
+
     def suggest_mapping_for_header(header)
       header_lower = header.to_s.downcase
-      
+
       if header_lower.match?(/ticker|emittententicker/)
         "ticker"
       elsif header_lower == "name"
@@ -359,4 +359,4 @@ module EtfData
       end
     end
   end
-end 
+end

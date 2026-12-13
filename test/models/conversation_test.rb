@@ -11,7 +11,7 @@ class ConversationTest < ActiveSupport::TestCase
     c = @portfolio.conversations.create!(title: "First")
     c.chat_messages.create!(role: "user", content: "hi")
     c.chat_messages.create!(role: "assistant", content: "hello",
-                            events: [{ "type" => "text", "content" => "hello" }])
+                            events: [ { "type" => "text", "content" => "hello" } ])
 
     assert_equal 2, c.message_count
     assert_equal %w[user assistant], c.chat_messages.map(&:role)

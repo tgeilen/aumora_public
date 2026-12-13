@@ -100,7 +100,10 @@ def fundamentals_from_info(ticker: str, info: dict) -> Fundamentals | None:
     if all(v is None for v in values.values()):
         return None  # nothing usable — treat as unresolved
     return Fundamentals(
-        ticker=ticker, sector=info.get("sector") or None, industry=info.get("industry") or None, **values
+        ticker=ticker,
+        sector=info.get("sector") or None,
+        industry=info.get("industry") or None,
+        **values,
     )
 
 

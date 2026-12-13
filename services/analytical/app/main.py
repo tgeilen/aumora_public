@@ -27,8 +27,8 @@ from .metrics.projection import project
 from .metrics.risk import compute_risk
 from .metrics.valuation import compute_blended_valuation
 from .schemas import (
-    InsightsRequest,
     FinancialsRequest,
+    InsightsRequest,
     InstrumentFundamentalsBatchRequest,
     InstrumentFundamentalsRequest,
     NameResolutionRequest,
@@ -313,7 +313,10 @@ def refresh_fundamentals(request: RefreshRequest) -> dict:
         if not remaining:
             break
         if i > 0:
-            print(f"[refresh] pass {i} done, {len(remaining)} unresolved — waiting {PASS_DELAY}s before retry")
+            print(
+                f"[refresh] pass {i} done, {len(remaining)} unresolved — "
+                f"waiting {PASS_DELAY}s before retry"
+            )
             time.sleep(PASS_DELAY)
         batch_list = sorted(remaining)
         for j in range(0, len(batch_list), BATCH):
@@ -326,7 +329,10 @@ def refresh_fundamentals(request: RefreshRequest) -> dict:
                 break
             all_resolved.update(results)
             remaining -= set(results.keys())
-            print(f"[refresh] pass {i+1}, batch {j//BATCH + 1}: {len(results)}/{len(chunk)} resolved, {len(remaining)} remaining total")
+            print(
+                f"[refresh] pass {i+1}, batch {j//BATCH + 1}: "
+                f"{len(results)}/{len(chunk)} resolved, {len(remaining)} remaining total"
+            )
             if j + BATCH < len(batch_list):
                 time.sleep(BATCH_DELAY)
         passes_run += 1

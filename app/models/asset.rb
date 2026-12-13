@@ -157,8 +157,8 @@ class Asset < ApplicationRecord
       updates[:price_usd]    = price_usd
       updates[:price_usd_at] = Time.current
     end
-    if incoming_type == 'equity' && asset.asset_type != 'equity'
-      updates[:asset_type] = 'equity'
+    if incoming_type == "equity" && asset.asset_type != "equity"
+      updates[:asset_type] = "equity"
     elsif asset.asset_type.blank? && incoming_type.present?
       updates[:asset_type] = incoming_type
     end
@@ -175,11 +175,11 @@ class Asset < ApplicationRecord
     return nil unless identifier.present?
 
     id = identifier.to_s.strip.upcase
-    id = id.gsub(/^(NYSE:|NASDAQ:|NYSEARCA:|BATS:|TSE:|LSE:)/, '')
-    id = id.gsub(/[.:,\/\\]/, '_')
+    id = id.gsub(/^(NYSE:|NASDAQ:|NYSEARCA:|BATS:|TSE:|LSE:)/, "")
+    id = id.gsub(/[.:,\/\\]/, "_")
     return id if id =~ /^[A-Z0-9]{12}$/
 
-    id.gsub(/[^A-Z0-9_]/, '')
+    id.gsub(/[^A-Z0-9_]/, "")
   end
 
   def self.extract_base_identifier(identifier)
@@ -191,10 +191,10 @@ class Asset < ApplicationRecord
 
   def self.find_overlapping_assets(min_etfs = 2)
     joins(:etf_holdings)
-      .select('assets.*, COUNT(DISTINCT etf_holdings.etf_id) as etf_count')
-      .group('assets.id')
-      .having('COUNT(DISTINCT etf_holdings.etf_id) >= ?', min_etfs)
-      .order('etf_count DESC')
+      .select("assets.*, COUNT(DISTINCT etf_holdings.etf_id) as etf_count")
+      .group("assets.id")
+      .having("COUNT(DISTINCT etf_holdings.etf_id) >= ?", min_etfs)
+      .order("etf_count DESC")
   end
 
   def etf_weights(as_of_date = nil)
@@ -224,7 +224,7 @@ class Asset < ApplicationRecord
 
   def self.resolve_price_usd(price, currency)
     return nil if price.blank?
-    return price.to_f if currency.blank? || currency.upcase == 'USD'
+    return price.to_f if currency.blank? || currency.upcase == "USD"
 
     converted = ExchangeRate.convert_to_usd(price.to_f, currency)
     if converted.nil?

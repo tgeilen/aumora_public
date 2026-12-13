@@ -12,7 +12,7 @@ class CreateAssetFundamentals < ActiveRecord::Migration[8.0]
       t.timestamps
     end
 
-    add_index :asset_fundamentals, [:ticker, :source], unique: true
+    add_index :asset_fundamentals, [ :ticker, :source ], unique: true
     add_index :asset_fundamentals, :ticker
   end
 end

@@ -27,7 +27,7 @@ class IsharesFetcherTest < ActiveSupport::TestCase
   test "renders the API JSON in the legacy German CSV layout" do
     rows = parsed_rows(Fetcher.holdings_json_to_csv(fixture_json("holdings_equity.json")))
 
-    assert_equal ["Fondsposition per", "2026-11-17"], rows[0]
+    assert_equal [ "Fondsposition per", "2026-11-17" ], rows[0]
     header = rows[2]
     %w[Emittententicker Name Sektor Anlageklasse Standort Kurs Marktwährung].each { |h| assert_includes header, h }
     assert_includes header, "Gewichtung (%)"
@@ -71,7 +71,7 @@ class IsharesFetcherTest < ActiveSupport::TestCase
 
     requested = nil
     fake_get = ->(url, **) { requested = url; FakeResponse.new(fixture_json("holdings_equity.json"), 200) }
-    no_limit = ->(*, &blk) { [true, blk.call] }
+    no_limit = ->(*, &blk) { [ true, blk.call ] }
 
     holdings = EtfData::RateLimiter.stub(:with_rate_limiting, no_limit) do
       HTTParty.stub(:get, fake_get) { Fetcher.new(provider).fetch_etf_holdings(etf) }
@@ -88,7 +88,7 @@ class IsharesFetcherTest < ActiveSupport::TestCase
     etf = Etf.new(ticker: "TESTRL", specific_url: "https://www.ishares.com/de/privatanleger/de/produkte/308858/")
     fetcher = Fetcher.new(provider)
 
-    EtfData::RateLimiter.stub(:with_rate_limiting, ->(*, &blk) { [true, blk.call] }) do
+    EtfData::RateLimiter.stub(:with_rate_limiting, ->(*, &blk) { [ true, blk.call ] }) do
       HTTParty.stub(:get, FakeResponse.new("Too Many Requests", 429)) do
         assert_nil fetcher.fetch_etf_holdings(etf)
       end
@@ -109,10 +109,10 @@ class IsharesFetcherTest < ActiveSupport::TestCase
   private
 
   def parse_with(parser, fixture)
-    file = Tempfile.new(["holdings", ".csv"])
+    file = Tempfile.new([ "holdings", ".csv" ])
     file.write(Fetcher.holdings_json_to_csv(fixture_json(fixture)))
     file.close
-    [parser, parser.parse(file.path)]
+    [ parser, parser.parse(file.path) ]
   ensure
     file&.unlink
   end

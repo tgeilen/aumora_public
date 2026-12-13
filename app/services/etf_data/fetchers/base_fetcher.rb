@@ -27,35 +27,35 @@ module EtfData
 
       def download_file(url, output_path)
         logger.info("Downloading file from #{url} to #{output_path}")
-        
+
         begin
           # Set timeout options
           options = {
             timeout: 30, # 30 seconds timeout for the request
             open_timeout: 10 # 10 seconds timeout for opening connection
           }
-          
+
           response = HTTParty.get(url, options)
-          
+
           if response.success?
             logger.debug("Download successful: HTTP #{response.code}, Content length: #{response.body.length} bytes")
-            
+
             # Check if the content seems valid
             if response.body.nil? || response.body.empty?
               logger.error("Download from #{url} returned empty content")
               return false
             end
-            
+
             # Log content type and size
-            content_type = response.headers['content-type']
-            content_length = response.headers['content-length']
+            content_type = response.headers["content-type"]
+            content_length = response.headers["content-length"]
             logger.debug("Content-Type: #{content_type}, Content-Length: #{content_length}")
-            
+
             # Save the file
-            File.open(output_path, 'wb') do |file|
+            File.open(output_path, "wb") do |file|
               file.write(response.body)
             end
-            
+
             # Verify file was created and has content
             if File.exist?(output_path) && File.size(output_path) > 0
               logger.info("File saved successfully to #{output_path} (#{File.size(output_path)} bytes)")
@@ -67,16 +67,16 @@ module EtfData
           else
             # Detailed error logging for failed requests
             logger.error("Failed to download file from #{url}: HTTP #{response.code} - #{response.message}")
-            
+
             # Log response headers for debugging
             logger.debug("Response headers: #{response.headers}")
-            
+
             # Log a sample of the response body if available
             if response.body.present?
               body_sample = response.body.slice(0, 300) + "..."
               logger.debug("Response body sample: #{body_sample}")
             end
-            
+
             # Handle specific HTTP status codes
             case response.code
             when 404
@@ -90,7 +90,7 @@ module EtfData
             when 500..599
               logger.error("Server error (#{response.code}): The server encountered an error")
             end
-            
+
             false
           end
         rescue Net::OpenTimeout => e
@@ -110,10 +110,10 @@ module EtfData
       end
 
       def create_temp_directory
-        dir = Rails.root.join('tmp', 'etf_data', provider.name.parameterize)
+        dir = Rails.root.join("tmp", "etf_data", provider.name.parameterize)
         FileUtils.mkdir_p(dir)
         dir
       end
     end
   end
-end 
+end

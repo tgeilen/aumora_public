@@ -63,12 +63,12 @@ class InstrumentComparison
     @refs.each do |ref|
       res = InstrumentResolver.resolve(ref)
       if res.status == :resolved
-        resolved << [ref, res]
+        resolved << [ ref, res ]
       else
         unresolved << { ref: ref, status: res.status, candidates: InstrumentResolver.candidates_json(res) }
       end
     end
-    [resolved, unresolved]
+    [ resolved, unresolved ]
   end
 
   # One batched call; a down analytical service degrades to price-only rows.
@@ -89,7 +89,7 @@ class InstrumentComparison
     by_ref = instruments.to_h do |x|
       pts = x[:series].select { |p| p[:date] >= common_start }
       base = pts.first&.dig(:price).to_f
-      [x[:ref], base.positive? ? pts.to_h { |p| [p[:date], p[:price].to_f / base - 1] } : {}]
+      [ x[:ref], base.positive? ? pts.to_h { |p| [ p[:date], p[:price].to_f / base - 1 ] } : {} ]
     end
 
     last = {}
@@ -103,7 +103,7 @@ class InstrumentComparison
     end
 
     step = (points.size.to_f / MAX_CHART_POINTS).ceil
-    thinned = step > 1 ? points.each_slice(step).map(&:first) + [points.last] : points
+    thinned = step > 1 ? points.each_slice(step).map(&:first) + [ points.last ] : points
     { points: thinned.uniq, final_returns: last }
   end
 end

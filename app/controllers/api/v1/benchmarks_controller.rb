@@ -5,7 +5,7 @@ module Api
 
       def history
         ticker = params[:ticker].presence
-        return render json: { error: 'ticker is required' }, status: :bad_request unless ticker
+        return render json: { error: "ticker is required" }, status: :bad_request unless ticker
 
         from = params[:from] ? Date.parse(params[:from]) : 1.year.ago.to_date
         to   = params[:to]   ? Date.parse(params[:to])   : Date.current

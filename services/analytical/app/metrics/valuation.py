@@ -190,8 +190,12 @@ def compute_blended_valuation(
                 "sector": sector,
                 "equity_weight": round(w, 4),
                 "value": round(sector_values.get(sector, 0.0), 2),
-                "pe": _metric(_weighted_harmonic(sector_pe.get(sector, [])), sector_pe.get(sector, []), w),
-                "pb": _metric(_weighted_harmonic(sector_pb.get(sector, [])), sector_pb.get(sector, []), w),
+                "pe": _metric(
+                    _weighted_harmonic(sector_pe.get(sector, [])), sector_pe.get(sector, []), w
+                ),
+                "pb": _metric(
+                    _weighted_harmonic(sector_pb.get(sector, [])), sector_pb.get(sector, []), w
+                ),
                 "securities": sorted(
                     sector_securities.get(sector, []),
                     key=lambda x: -x["weight"],

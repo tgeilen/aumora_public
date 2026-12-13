@@ -3,48 +3,48 @@ module Api
     class PortfoliosController < BaseController
       include AiChat
       before_action :authenticate_user!
-      before_action :limit_list_sizes, only: [:scenario, :shock, :projection]
-      before_action :set_portfolio, only: [:show, :update, :destroy, :refresh, :holdings_breakdown, :etf_holdings_breakdown, :asset_holdings_breakdown, :total_holdings_exposure, :snapshot, :valuation, :risk, :recompute_risk, :performance, :etf_overlap, :chat, :scenario, :shock, :instrument_performance, :instrument_fundamentals, :instrument_financials, :instrument_comparison, :instrument_insights, :instrument_analysis, :etf_top_holdings, :household_memory, :show_household_memory, :projection, :contribution, :correlation, :holdings_performance, :category_members, :look_through_flow]
+      before_action :limit_list_sizes, only: [ :scenario, :shock, :projection ]
+      before_action :set_portfolio, only: [ :show, :update, :destroy, :refresh, :holdings_breakdown, :etf_holdings_breakdown, :asset_holdings_breakdown, :total_holdings_exposure, :snapshot, :valuation, :risk, :recompute_risk, :performance, :etf_overlap, :chat, :scenario, :shock, :instrument_performance, :instrument_fundamentals, :instrument_financials, :instrument_comparison, :instrument_insights, :instrument_analysis, :etf_top_holdings, :household_memory, :show_household_memory, :projection, :contribution, :correlation, :holdings_performance, :category_members, :look_through_flow ]
 
       def index
         portfolios = current_user.portfolios
                        .includes(portfolio_entries: :etf)
                        .includes(portfolio_asset_entries: :asset)
-        
+
         render json: portfolios.map { |portfolio|
           portfolio.as_json(
-            include: { 
-              portfolio_entries: { 
+            include: {
+              portfolio_entries: {
                 include: :etf,
-                methods: [:current_price, :current_value]
+                methods: [ :current_price, :current_value ]
               },
-              portfolio_asset_entries: { 
+              portfolio_asset_entries: {
                 include: :asset,
-                methods: [:current_price, :current_value]
+                methods: [ :current_price, :current_value ]
               }
             }
           ).merge(
-            'total_value' => portfolio.total_allocation,
-            'last_etf_sync_at' => portfolio.last_etf_sync_at
+            "total_value" => portfolio.total_allocation,
+            "last_etf_sync_at" => portfolio.last_etf_sync_at
           )
         }, status: :ok
       end
 
       def show
         render json: @portfolio.as_json(
-          include: { 
-            portfolio_entries: { 
+          include: {
+            portfolio_entries: {
               include: :etf,
-              methods: [:current_price, :current_value]
+              methods: [ :current_price, :current_value ]
             },
-            portfolio_asset_entries: { 
+            portfolio_asset_entries: {
               include: :asset,
-              methods: [:current_price, :current_value]
+              methods: [ :current_price, :current_value ]
             }
           }
         ).merge(
-          'total_value' => @portfolio.total_allocation,
-          'last_etf_sync_at' => @portfolio.last_etf_sync_at
+          "total_value" => @portfolio.total_allocation,
+          "last_etf_sync_at" => @portfolio.last_etf_sync_at
         ), status: :ok
       end
 
@@ -58,19 +58,19 @@ module Api
         portfolio = current_user.portfolios.build(portfolio_params)
         if portfolio.save
           render json: portfolio.as_json(
-            include: { 
-              portfolio_entries: { 
+            include: {
+              portfolio_entries: {
                 include: :etf,
-                methods: [:current_price, :current_value]
+                methods: [ :current_price, :current_value ]
               },
-              portfolio_asset_entries: { 
+              portfolio_asset_entries: {
                 include: :asset,
-                methods: [:current_price, :current_value]
+                methods: [ :current_price, :current_value ]
               }
             }
           ).merge(
-            'total_value' => portfolio.total_allocation,
-            'last_etf_sync_at' => portfolio.last_etf_sync_at
+            "total_value" => portfolio.total_allocation,
+            "last_etf_sync_at" => portfolio.last_etf_sync_at
           ), status: :created
         else
           render json: { errors: portfolio.errors.full_messages }, status: :unprocessable_entity
@@ -80,19 +80,19 @@ module Api
       def update
         if @portfolio.update(portfolio_params)
           render json: @portfolio.as_json(
-            include: { 
-              portfolio_entries: { 
+            include: {
+              portfolio_entries: {
                 include: :etf,
-                methods: [:current_price, :current_value]
+                methods: [ :current_price, :current_value ]
               },
-              portfolio_asset_entries: { 
+              portfolio_asset_entries: {
                 include: :asset,
-                methods: [:current_price, :current_value]
+                methods: [ :current_price, :current_value ]
               }
             }
           ).merge(
-            'total_value' => @portfolio.total_allocation,
-            'last_etf_sync_at' => @portfolio.last_etf_sync_at
+            "total_value" => @portfolio.total_allocation,
+            "last_etf_sync_at" => @portfolio.last_etf_sync_at
           ), status: :ok
         else
           render json: { errors: portfolio.errors.full_messages }, status: :unprocessable_entity
@@ -210,7 +210,7 @@ module Api
       # ETFs and revalue the look-through. No DB writes; same diff shape as #scenario
       # (ROADMAP.md M5 Phase B, VISION.md §6.1).
       def shock
-        shocks = params.permit(shocks: [:target, :ref, :pct]).fetch(:shocks, [])
+        shocks = params.permit(shocks: [ :target, :ref, :pct ]).fetch(:shocks, [])
         return render json: { error: "shocks array is required" }, status: :bad_request unless shocks.is_a?(Array)
 
         # Optional position changes applied before the shock (shock an adjusted book).
@@ -532,7 +532,7 @@ module Api
       def set_portfolio
         @portfolio = load_portfolio
       rescue ActiveRecord::RecordNotFound
-        render json: { error: 'Portfolio not found' }, status: :not_found
+        render json: { error: "Portfolio not found" }, status: :not_found
       end
 
       def load_portfolio
@@ -571,4 +571,4 @@ module Api
       end
     end
   end
-end 
+end

@@ -2,21 +2,21 @@ module Api
   module V1
     class PortfolioAssetEntriesController < BaseController
       before_action :set_portfolio
-      after_action :warm_portfolio_caches, only: [:create, :update, :destroy]
-      before_action :set_portfolio_asset_entry, only: [:show, :update, :destroy]
-      
+      after_action :warm_portfolio_caches, only: [ :create, :update, :destroy ]
+      before_action :set_portfolio_asset_entry, only: [ :show, :update, :destroy ]
+
       def index
         @portfolio_asset_entries = @portfolio.portfolio_asset_entries.includes(:asset)
-        
-        render json: @portfolio_asset_entries.map { |entry| 
+
+        render json: @portfolio_asset_entries.map { |entry|
           entry_json(entry)
         }
       end
-      
+
       def show
         render json: entry_json(@portfolio_asset_entry)
       end
-      
+
       def create
         @portfolio_asset_entry = @portfolio.portfolio_asset_entries.new(portfolio_asset_entry_params)
         convert_purchase_price_to_usd(@portfolio_asset_entry)
@@ -28,7 +28,7 @@ module Api
           render json: { errors: @portfolio_asset_entry.errors }, status: :unprocessable_entity
         end
       end
-      
+
       def update
         @portfolio_asset_entry.assign_attributes(portfolio_asset_entry_params)
         convert_purchase_price_to_usd(@portfolio_asset_entry) if @portfolio_asset_entry.purchase_price_changed?
@@ -38,12 +38,12 @@ module Api
           render json: { errors: @portfolio_asset_entry.errors }, status: :unprocessable_entity
         end
       end
-      
+
       def destroy
         @portfolio_asset_entry.destroy
         head :no_content
       end
-      
+
       private
 
       # Views are keyed on the composition, so they re-key by themselves; warm
@@ -54,15 +54,15 @@ module Api
         LivePrice.ensure!(record) if record
         PortfolioCacheWarmJob.perform_later(@portfolio.id)
       end
-      
+
       def set_portfolio
         @portfolio = current_user.portfolios.find(params[:portfolio_id])
       end
-      
+
       def set_portfolio_asset_entry
         @portfolio_asset_entry = @portfolio.portfolio_asset_entries.find(params[:id])
       end
-      
+
       def portfolio_asset_entry_params
         params.require(:portfolio_asset_entry).permit(:asset_id, :shares, :purchase_price, :purchase_date)
       end
@@ -70,12 +70,12 @@ module Api
       def convert_purchase_price_to_usd(entry)
         return unless entry.purchase_price.present?
         currency = params.dig(:portfolio_asset_entry, :purchase_currency).to_s.upcase
-        return if currency.blank? || currency == 'USD'
+        return if currency.blank? || currency == "USD"
 
         usd = ExchangeRate.convert_to_usd(entry.purchase_price, currency)
         entry.purchase_price = usd if usd
       end
-      
+
       def entry_json(entry)
         {
           id: entry.id,
@@ -95,4 +95,4 @@ module Api
       end
     end
   end
-end 
+end

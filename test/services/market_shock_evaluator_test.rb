@@ -38,7 +38,7 @@ class MarketShockEvaluatorTest < ActiveSupport::TestCase
   end
 
   test "sector shock revalues only that sector" do
-    result = shock([{ target: "sector", ref: "Technology", pct: -10 }])
+    result = shock([ { target: "sector", ref: "Technology", pct: -10 } ])
 
     # Tech look-through = AAPL 600 + MSFT 400 = 1000; -10% => -100.
     assert_in_delta 1500.0, result[:scenario][:total_value], 0.01
@@ -51,7 +51,7 @@ class MarketShockEvaluatorTest < ActiveSupport::TestCase
   end
 
   test "single-security shock moves just that name" do
-    result = shock([{ target: "security", ref: "AAPL", pct: -20 }])
+    result = shock([ { target: "security", ref: "AAPL", pct: -20 } ])
     # AAPL look-through = 600; -20% => -120.
     assert_in_delta 1480.0, result[:scenario][:total_value], 0.01
     mover = result[:diff][:top_holdings].find { |m| m[:identifier] == "AAPL" }
@@ -59,14 +59,14 @@ class MarketShockEvaluatorTest < ActiveSupport::TestCase
   end
 
   test "ETF shock scales its NAV and every constituent" do
-    result = shock([{ target: "etf", ref: "TEST", pct: -10 }])
+    result = shock([ { target: "etf", ref: "TEST", pct: -10 } ])
     # ETF 1000 -> 900; total 1600 -> 1500. GOOGL (direct) untouched.
     assert_in_delta 1500.0, result[:scenario][:total_value], 0.01
     assert_in_delta(-100.0, result[:diff][:totals][:delta], 0.01)
   end
 
   test "position returns show each held position's move under the shock" do
-    result = shock([{ target: "sector", ref: "Technology", pct: -10 }])
+    result = shock([ { target: "sector", ref: "Technology", pct: -10 } ])
     rows = result[:position_returns]
 
     # TEST ETF (100% tech look-through) drops 10%; GOOGL (Communication) holds.
@@ -85,8 +85,8 @@ class MarketShockEvaluatorTest < ActiveSupport::TestCase
     # then shock Technology -10% (the ETF is 100% tech) -> €900.
     result = MarketShockEvaluator.new(
       @portfolio,
-      [{ target: "sector", ref: "Technology", pct: -10 }],
-      changes: [{ action: "sell", kind: "asset", ref: "GOOGL", all: true }]
+      [ { target: "sector", ref: "Technology", pct: -10 } ],
+      changes: [ { action: "sell", kind: "asset", ref: "GOOGL", all: true } ]
     ).call
 
     assert_in_delta 1000.0, result[:base][:total_value], 0.01     # adjusted base
@@ -96,7 +96,7 @@ class MarketShockEvaluatorTest < ActiveSupport::TestCase
   end
 
   test "unknown sector is reported with available sectors, nothing applied" do
-    result = shock([{ target: "sector", ref: "Energy", pct: -30 }])
+    result = shock([ { target: "sector", ref: "Energy", pct: -30 } ])
     res = result[:resolution].first
     assert_equal "unknown", res[:status].to_s
     assert_includes res[:candidates], "Technology"
@@ -104,8 +104,8 @@ class MarketShockEvaluatorTest < ActiveSupport::TestCase
   end
 
   test "currency rate scales shocked values, weights unchanged" do
-    usd = MarketShockEvaluator.new(@portfolio, [{ target: "sector", ref: "Technology", pct: -10 }]).call
-    eur = MarketShockEvaluator.new(@portfolio, [{ target: "sector", ref: "Technology", pct: -10 }],
+    usd = MarketShockEvaluator.new(@portfolio, [ { target: "sector", ref: "Technology", pct: -10 } ]).call
+    eur = MarketShockEvaluator.new(@portfolio, [ { target: "sector", ref: "Technology", pct: -10 } ],
                                    currency: "EUR", rate: 0.5).call
 
     assert_equal "EUR", eur[:scenario][:currency]

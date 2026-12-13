@@ -12,7 +12,7 @@ class PortfolioRiskAssembler
   BENCHMARK_TICKER = "ACWI"        # iShares MSCI ACWI ETF
   BENCHMARK_NAME   = "MSCI ACWI"
   RISK_FREE_RATE   = 0.04          # configurable annual rate for Sharpe/Sortino
-  WINDOWS          = [1, 3].freeze # lookback years
+  WINDOWS          = [ 1, 3 ].freeze # lookback years
   LOOKBACK         = 3.years
   CACHE_TTL        = 12.hours
 

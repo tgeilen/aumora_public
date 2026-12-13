@@ -52,7 +52,7 @@ module EtfData
         Asset.create!(
           identifier:   identifier,
           name:         name.titleize,
-          asset_type:   'equity',
+          asset_type:   "equity",
           yahoo_ticker: yahoo_symbol
         )
       rescue ActiveRecord::RecordInvalid => e

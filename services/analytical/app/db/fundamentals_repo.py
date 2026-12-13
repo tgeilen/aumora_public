@@ -14,8 +14,8 @@ from datetime import UTC, datetime, timedelta
 
 import psycopg2.extras
 
-from . import _connect
 from ..enrichment.base import Fundamentals
+from . import _connect
 
 NOT_FOUND_TTL_DAYS = 7
 

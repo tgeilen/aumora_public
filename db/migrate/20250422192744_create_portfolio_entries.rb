@@ -9,7 +9,7 @@ class CreatePortfolioEntries < ActiveRecord::Migration[8.0]
 
       t.timestamps
     end
-    
-    add_index :portfolio_entries, [:portfolio_id, :etf_id], unique: true
+
+    add_index :portfolio_entries, [ :portfolio_id, :etf_id ], unique: true
   end
 end

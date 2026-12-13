@@ -57,9 +57,9 @@ class InstrumentPerformance
 
     log_returns = prices.each_cons(2).map { |a, b| Math.log(b / a) }
     mean = log_returns.sum / log_returns.size
-    variance = log_returns.sum { |r| (r - mean)**2 } / [log_returns.size - 1, 1].max
+    variance = log_returns.sum { |r| (r - mean)**2 } / [ log_returns.size - 1, 1 ].max
     peak = prices.first
-    max_dd = prices.map { |p| peak = [peak, p].max; p / peak - 1 }.min
+    max_dd = prices.map { |p| peak = [ peak, p ].max; p / peak - 1 }.min
 
     { annualized_return: cagr,
       annualized_volatility: (Math.sqrt(variance) * Math.sqrt(TRADING_DAYS)).round(6),

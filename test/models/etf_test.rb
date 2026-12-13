@@ -25,7 +25,7 @@ class EtfTest < ActiveSupport::TestCase
   end
 
   test "aggregate makes the asset equity if any of its rows is equity" do
-    rows = Etf.aggregate_holdings_by_identifier([row("BAC", 0.01), row("BAC", 0.02, asset_class: "equity")])
+    rows = Etf.aggregate_holdings_by_identifier([ row("BAC", 0.01), row("BAC", 0.02, asset_class: "equity") ])
     assert_equal "equity", rows.sole[:asset_class]
   end
 
@@ -50,7 +50,7 @@ class EtfTest < ActiveSupport::TestCase
 
   test "real bond fund fixture imports at full weight" do
     csv = EtfData::Fetchers::IsharesFetcher.holdings_json_to_csv(file_fixture("ishares/holdings_bond.json").read)
-    file = Tempfile.new(["bond", ".csv"]).tap { |f| f.write(csv); f.close }
+    file = Tempfile.new([ "bond", ".csv" ]).tap { |f| f.write(csv); f.close }
     parser = EtfData::Parsers::IsharesBondParser.new
     data = parser.parse(file.path)
 

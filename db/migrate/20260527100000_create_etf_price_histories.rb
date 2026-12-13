@@ -7,6 +7,6 @@ class CreateEtfPriceHistories < ActiveRecord::Migration[8.0]
       t.string :currency, limit: 3
       t.timestamps
     end
-    add_index :etf_price_histories, [:etf_id, :date], unique: true
+    add_index :etf_price_histories, [ :etf_id, :date ], unique: true
   end
 end

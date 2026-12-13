@@ -7,7 +7,7 @@ the TTL window.
 """
 
 from ..db import fundamentals_repo as repo
-from .base import EnrichmentSource, Fundamentals, RateLimitedError
+from .base import Fundamentals, RateLimitedError
 from .yahoo import YahooAdapter
 
 
@@ -40,7 +40,11 @@ class DatabaseBackedAdapter:
                     repo.upsert_many(live)
                 if not_found:
                     repo.upsert_not_found(not_found)
-                    print(f"[db_backed] cached {len(not_found)} not-found tickers: {not_found[:5]}{'...' if len(not_found) > 5 else ''}")
+                    more = "..." if len(not_found) > 5 else ""
+                    print(
+                        f"[db_backed] cached {len(not_found)} not-found tickers: "
+                        f"{not_found[:5]}{more}"
+                    )
             except Exception as e:
                 print(f"[db_backed] DB write failed (data still returned): {e}")
 

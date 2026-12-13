@@ -12,8 +12,8 @@ class CreateEtfHoldings < ActiveRecord::Migration[8.0]
 
       t.timestamps
     end
-    
+
     add_index :etf_holdings, :asset_identifier
-    add_index :etf_holdings, [:etf_id, :asset_identifier, :as_of_date], unique: true, name: 'index_etf_holdings_on_etf_asset_date'
+    add_index :etf_holdings, [ :etf_id, :asset_identifier, :as_of_date ], unique: true, name: 'index_etf_holdings_on_etf_asset_date'
   end
 end

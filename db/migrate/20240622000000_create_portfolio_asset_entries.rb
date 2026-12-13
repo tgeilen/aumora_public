@@ -9,8 +9,8 @@ class CreatePortfolioAssetEntries < ActiveRecord::Migration[8.0]
 
       t.timestamps
     end
-    
+
     # Add a unique constraint to prevent duplicate entries
-    add_index :portfolio_asset_entries, [:portfolio_id, :asset_id], unique: true
+    add_index :portfolio_asset_entries, [ :portfolio_id, :asset_id ], unique: true
   end
-end 
+end

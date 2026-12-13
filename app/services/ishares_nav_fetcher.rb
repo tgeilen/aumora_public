@@ -1,20 +1,20 @@
-require 'nokogiri'
+require "nokogiri"
 
 class IsharesNavFetcher
-  NAV_AJAX_ID = '1535604580385'.freeze
-  BASE_URL    = 'https://www.ishares.com'.freeze
+  NAV_AJAX_ID = "1535604580385".freeze
+  BASE_URL    = "https://www.ishares.com".freeze
 
   GERMAN_MONTHS = {
-    'jan' => 1, 'feb' => 2, 'mär' => 3, 'mar' => 3,
-    'apr' => 4, 'mai' => 5, 'jun' => 6,
-    'jul' => 7, 'aug' => 8, 'sep' => 9,
-    'okt' => 10, 'nov' => 11, 'dez' => 12
+    "jan" => 1, "feb" => 2, "mär" => 3, "mar" => 3,
+    "apr" => 4, "mai" => 5, "jun" => 6,
+    "jul" => 7, "aug" => 8, "sep" => 9,
+    "okt" => 10, "nov" => 11, "dez" => 12
   }.freeze
 
   HEADERS = {
-    'User-Agent'      => 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36',
-    'Accept'          => '*/*',
-    'Accept-Language' => 'de-DE,de;q=0.9',
+    "User-Agent"      => "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36",
+    "Accept"          => "*/*",
+    "Accept-Language" => "de-DE,de;q=0.9"
   }.freeze
 
   # Returns [{ date: Date, nav: Float, currency: String }, ...] sorted ascending.
@@ -26,7 +26,7 @@ class IsharesNavFetcher
     url = "#{BASE_URL}/de/privatanleger/de/produkte/#{product_id}/fund/#{NAV_AJAX_ID}.ajax" \
           "?fileType=xls&fileName=#{etf.ticker}_fund&dataType=fund"
 
-    response = HTTParty.get(url, headers: HEADERS.merge('Referer' => etf.specific_url), timeout: 30)
+    response = HTTParty.get(url, headers: HEADERS.merge("Referer" => etf.specific_url), timeout: 30)
 
     unless response.success?
       Rails.logger.warn("[IsharesNavFetcher] HTTP #{response.code} for ETF #{etf.ticker}")
@@ -53,8 +53,8 @@ class IsharesNavFetcher
 
     EtfPriceHistory.upsert_all(
       records,
-      unique_by: [:etf_id, :date],
-      update_only: [:nav, :currency, :updated_at],
+      unique_by: [ :etf_id, :date ],
+      update_only: [ :nav, :currency, :updated_at ],
       record_timestamps: false
     )
 
@@ -68,22 +68,22 @@ class IsharesNavFetcher
     url.match(/\/produkte\/(\d+)/)&.captures&.first
   end
 
-  NS = { 'ss' => 'urn:schemas-microsoft-com:office:spreadsheet' }.freeze
+  NS = { "ss" => "urn:schemas-microsoft-com:office:spreadsheet" }.freeze
 
   def parse_nav_xls(xml_body)
-    clean = xml_body.to_s.encode('UTF-8', invalid: :replace, undef: :replace).sub(/\A(\xEF\xBB\xBF)+/, '')
+    clean = xml_body.to_s.encode("UTF-8", invalid: :replace, undef: :replace).sub(/\A(\xEF\xBB\xBF)+/, "")
     doc   = Nokogiri::XML(clean) { |c| c.recover }
     rows  = []
     in_data = false
 
-    doc.xpath('//ss:Row', NS).each do |row|
-      cells = row.xpath('.//ss:Data', NS)
+    doc.xpath("//ss:Row", NS).each do |row|
+      cells = row.xpath(".//ss:Data", NS)
       next if cells.empty?
 
       values = cells.map(&:text)
 
       # Header row detection
-      if values.include?('NAV')
+      if values.include?("NAV")
         in_data = true
         next
       end
@@ -97,7 +97,7 @@ class IsharesNavFetcher
       nav      = values[2].to_s.strip
       next if nav.empty?
 
-      nav_f = nav.gsub(',', '.').to_f
+      nav_f = nav.gsub(",", ".").to_f
       next if nav_f <= 0
 
       rows << { date: date, nav: nav_f, currency: currency }
@@ -113,7 +113,7 @@ class IsharesNavFetcher
     return nil unless m
 
     day        = m[1].to_i
-    month_raw  = m[2].gsub('.', '').downcase.strip
+    month_raw  = m[2].gsub(".", "").downcase.strip
     year       = m[3].to_i
     month_key  = month_raw[0..2]
     month      = GERMAN_MONTHS[month_key]

@@ -8,7 +8,7 @@ module Api
       # panel's existence isn't revealed.
       class UsersController < BaseController
         before_action :require_admin
-        before_action :set_user, only: [:destroy, :password]
+        before_action :set_user, only: [ :destroy, :password ]
 
         # GET /api/v1/admin/users
         def index

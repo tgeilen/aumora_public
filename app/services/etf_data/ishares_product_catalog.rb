@@ -1,4 +1,4 @@
-require 'httparty'
+require "httparty"
 
 module EtfData
   class IsharesProductCatalog
@@ -7,20 +7,20 @@ module EtfData
     BASE_URL         = "https://www.ishares.com".freeze
 
     BROWSER_HEADERS = {
-      'Accept'                    => 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-      'Accept-Language'           => 'de-DE,de;q=0.9,en;q=0.8',
-      'User-Agent'                => 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
-      'Accept-Encoding'           => 'gzip, deflate, br',
-      'Connection'                => 'keep-alive',
-      'Upgrade-Insecure-Requests' => '1',
+      "Accept"                    => "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+      "Accept-Language"           => "de-DE,de;q=0.9,en;q=0.8",
+      "User-Agent"                => "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+      "Accept-Encoding"           => "gzip, deflate, br",
+      "Connection"                => "keep-alive",
+      "Upgrade-Insecure-Requests" => "1"
     }.freeze
 
     JSON_HEADERS = {
-      'Accept'            => 'application/json, text/javascript, */*; q=0.01',
-      'Accept-Language'   => 'de-DE,de;q=0.9,en;q=0.8',
-      'User-Agent'        => 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
-      'X-Requested-With'  => 'XMLHttpRequest',
-      'Referer'           => LANDING_PAGE_URL,
+      "Accept"            => "application/json, text/javascript, */*; q=0.01",
+      "Accept-Language"   => "de-DE,de;q=0.9,en;q=0.8",
+      "User-Agent"        => "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+      "X-Requested-With"  => "XMLHttpRequest",
+      "Referer"           => LANDING_PAGE_URL
     }.freeze
 
     # Returns a Hash of { isin => absolute_product_url } for all iShares DE products.
@@ -36,8 +36,8 @@ module EtfData
 
       response = HTTParty.get(
         PRODUCT_LIST_URL,
-        headers: JSON_HEADERS.merge('Cookie' => serialize_cookies(cookies)),
-        query: { tab: 'all', type: 'all', exchange: 'ALL', currency: 'ALL' },
+        headers: JSON_HEADERS.merge("Cookie" => serialize_cookies(cookies)),
+        query: { tab: "all", type: "all", exchange: "ALL", currency: "ALL" },
         timeout: 60
       )
 
@@ -97,7 +97,7 @@ module EtfData
         isin = row[isin_idx].to_s.strip
         url  = row[url_idx].to_s.strip
         next if isin.empty? || url.empty?
-        map[isin] = url.start_with?('http') ? url : "#{BASE_URL}#{url}"
+        map[isin] = url.start_with?("http") ? url : "#{BASE_URL}#{url}"
       end
       map
     end
@@ -119,18 +119,18 @@ module EtfData
 
     def parse_cookies(headers)
       cookies = {}
-      set_cookie = headers['set-cookie']
+      set_cookie = headers["set-cookie"]
       return cookies unless set_cookie.present?
 
       Array(set_cookie).each do |cookie_str|
-        name, value = cookie_str.split(';').first.to_s.split('=', 2)
+        name, value = cookie_str.split(";").first.to_s.split("=", 2)
         cookies[name.strip] = value.to_s.strip if name.present?
       end
       cookies
     end
 
     def serialize_cookies(cookies)
-      cookies.map { |k, v| "#{k}=#{v}" }.join('; ')
+      cookies.map { |k, v| "#{k}=#{v}" }.join("; ")
     end
 
     def find_index(field_names, candidates)

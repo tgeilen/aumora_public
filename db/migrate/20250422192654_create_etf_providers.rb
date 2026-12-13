@@ -9,7 +9,7 @@ class CreateEtfProviders < ActiveRecord::Migration[8.0]
 
       t.timestamps
     end
-    
+
     add_index :etf_providers, :name, unique: true
   end
 end

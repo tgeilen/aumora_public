@@ -5,7 +5,7 @@ module Api
 
       def index
         rates = DISPLAY_CURRENCIES.each_with_object({}) do |currency, hash|
-          if currency == 'USD'
+          if currency == "USD"
             hash[currency] = 1.0
           else
             rate = ExchangeRate.current_rate(currency)
