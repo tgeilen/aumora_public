@@ -3,6 +3,7 @@
 fastapi>=0.110
 pydantic>=2.6
 numpy>=1.26
+psycopg2-binary>=2.9   # imported by tests/conftest.py
 pytest>=8
 httpx>=0.27
 ruff>=0.4

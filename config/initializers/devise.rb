@@ -316,7 +316,9 @@ Devise.setup do |config|
 
   # JWT Configuration
   config.jwt do |jwt|
-    jwt.secret = Rails.application.credentials.secret_key_base
+    # Credentials in production; Rails' own secret_key_base where there are
+    # none (CI, a fresh clone), so tokens still sign and verify there.
+    jwt.secret = Rails.application.credentials.secret_key_base || Rails.application.secret_key_base
     jwt.dispatch_requests = [
       [ "POST", %r{^/api/v1/login$} ]
     ]
